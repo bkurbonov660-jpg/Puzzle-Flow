@@ -1,0 +1,13 @@
+{
+  "appId": "com.ridgefall.openworld",
+  "appName": "Ridgefall",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "android": {
+    "backgroundColor": "#16202e",
+    "allowMixedContent": false
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

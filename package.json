@@ -1,0 +1,20 @@
+{
+  "name": "ridgefall-open-world",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ridgefall — Stylized 3D Open-World Exploration Game for Android & Web (Three.js + Blender GLB + Capacitor)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 4173",
+    "android:sync": "npm run build && npx cap sync android",
+    "android:open": "npx cap open android"
+  },
+  "dependencies": {
+    "three": "^0.172.0"
+  },
+  "devDependencies": {
+    "vite": "^6.1.0"
+  }
+}
