@@ -12,6 +12,9 @@ export class InputController {
     this.touchDown = false;
     this.jumpQueued = false;
     this.interactQueued = false;
+    this.shootQueued = false;
+    this.dayNightQueued = false;
+    this.muteQueued = false;
 
     this.camYaw = Math.PI;
     this.camPitch = 0.34;
@@ -33,6 +36,9 @@ export class InputController {
       if (!this.keys.has(e.code)) {
         if (e.code === 'Space') this.jumpQueued = true;
         if (e.code === 'KeyE') this.interactQueued = true;
+        if (e.code === 'KeyF') this.shootQueued = true;
+        if (e.code === 'KeyN') this.dayNightQueued = true;
+        if (e.code === 'KeyM') this.muteQueued = true;
       }
       this.keys.add(e.code);
     });
@@ -132,6 +138,7 @@ export class InputController {
     bindHold('btn-up', (v) => (this.touchUp = v), () => (this.jumpQueued = true));
     bindHold('btn-down', (v) => (this.touchDown = v));
     bindHold('btn-vehicle', null, () => (this.interactQueued = true));
+    bindHold('btn-shoot', null, () => (this.shootQueued = true));
   }
 
   getMove() {
@@ -170,6 +177,24 @@ export class InputController {
   consumeInteract() {
     const v = this.interactQueued;
     this.interactQueued = false;
+    return v;
+  }
+
+  consumeShoot() {
+    const v = this.shootQueued;
+    this.shootQueued = false;
+    return v;
+  }
+
+  consumeDayNight() {
+    const v = this.dayNightQueued;
+    this.dayNightQueued = false;
+    return v;
+  }
+
+  consumeMute() {
+    const v = this.muteQueued;
+    this.muteQueued = false;
     return v;
   }
 }

@@ -168,17 +168,89 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.fps-pill {
-  align-self: flex-start;
+.status-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.fps-pill,
+.trophy-pill,
+.icon-pill {
   background: var(--panel);
   backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border: 1px solid var(--panel-border);
   border-radius: 10px;
-  padding: 4px 10px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: #7ee787;
+  padding: 5px 10px;
+  font-size: 0.74rem;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
+}
+
+.fps-pill {
+  color: #7ee787;
+}
+
+.trophy-pill {
+  color: #ffd089;
+}
+
+.icon-pill {
+  color: #fff;
+  cursor: pointer;
+  line-height: 1;
+  font-size: 0.92rem;
+  padding: 5px 9px;
+  transition: transform 0.1s ease;
+}
+
+.icon-pill:active {
+  transform: scale(0.9);
+}
+
+#crosshair {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  transition: border-color 0.12s ease, transform 0.12s ease;
+}
+
+#crosshair.hit {
+  border-color: #ff4d4d;
+  transform: translate(-50%, -50%) scale(1.38);
+}
+
+.ch-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #ffd089;
+}
+
+#toast {
+  position: absolute;
+  top: max(76px, calc(env(safe-area-inset-top) + 64px));
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(16, 24, 34, 0.88);
+  border: 1px solid rgba(247, 190, 36, 0.7);
+  border-radius: 99px;
+  padding: 7px 18px;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #ffd089;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 
 .hud-top-right {
@@ -309,20 +381,20 @@ body {
   bottom: max(22px, env(safe-area-inset-bottom));
   right: max(18px, env(safe-area-inset-right));
   display: grid;
-  grid-template-columns: repeat(2, 62px);
-  gap: 12px;
+  grid-template-columns: repeat(2, 60px);
+  gap: 10px;
   pointer-events: auto;
 }
 
 .touch-btn {
-  width: 62px;
-  height: 62px;
+  width: 60px;
+  height: 60px;
   border-radius: 50%;
   border: 2px solid rgba(255, 255, 255, 0.28);
   background: rgba(18, 26, 38, 0.56);
   backdrop-filter: blur(8px);
   color: #fff;
-  font-size: 1.25rem;
+  font-size: 1.22rem;
   font-weight: 900;
   display: flex;
   align-items: center;
@@ -335,6 +407,11 @@ body {
   background: linear-gradient(135deg, #f7be24, #f2570f);
   color: #111;
   border-color: rgba(255, 255, 255, 0.55);
+}
+
+.touch-btn.hunt {
+  background: linear-gradient(135deg, #e74c3c, #992218);
+  border-color: rgba(255, 200, 180, 0.55);
 }
 
 .touch-btn:active {

@@ -9,7 +9,7 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#16202e" />
-    <title>Ridgefall — Open World 3D</title>
+    <title>Ridgefall — Tactical Open World 3D</title>
     <link rel="icon" type="image/jpeg" href="./icons/ridgefall-icon.jpg" />
     <link rel="apple-touch-icon" href="./icons/ridgefall-icon.jpg" />
     <link rel="manifest" href="./manifest.json" />
@@ -21,7 +21,7 @@
     <div id="loading-screen">
       <img src="./icons/ridgefall-icon.jpg" alt="Ridgefall" class="splash-icon" />
       <h1 class="splash-title">RIDGEFALL</h1>
-      <p class="splash-sub">Открытый мир · Джип 4×4 · Вертолёт</p>
+      <p class="splash-sub">Открытый мир · Джип 4×4 · Вертолёт · Охота · День/Ночь</p>
       <div class="progress-bar"><div id="progress-fill"></div></div>
       <div id="loading-text">Загрузка 3D моделей…</div>
       <button id="play-btn" class="hidden">ИГРАТЬ</button>
@@ -37,7 +37,12 @@
             <div class="coords-label" id="coords-label">X 0 · Z 0</div>
           </div>
         </div>
-        <div class="fps-pill" id="fps-pill">60 FPS</div>
+        <div class="status-row">
+          <div class="fps-pill" id="fps-pill">60 FPS</div>
+          <div class="trophy-pill" id="trophy-pill">🎯 0</div>
+          <button class="icon-pill" id="btn-daynight" title="День / Ночь (N)">☀️</button>
+          <button class="icon-pill" id="btn-mute" title="Звук (M)">🔊</button>
+        </div>
       </div>
 
       <div class="hud-top-right">
@@ -48,6 +53,14 @@
         </div>
       </div>
 
+      <!-- Center aiming reticle (shown on foot) -->
+      <div id="crosshair">
+        <span class="ch-dot"></span>
+      </div>
+
+      <!-- Brief toast / kill notification -->
+      <div id="toast" class="hidden"></div>
+
       <!-- Context prompt for entering/exiting vehicles -->
       <div id="interact-prompt" class="hidden">
         <span class="key-badge">E</span>
@@ -56,7 +69,7 @@
 
       <!-- Controls hint (desktop) -->
       <div class="controls-hint" id="controls-hint">
-        WASD — движение · Мышь — камера · Shift — бег/турбо · Пробел — прыжок / вверх · Ctrl/C — вниз · E — транспорт
+        WASD — движение · Мышь — камера · F — выстрел · E — транспорт · N — день/ночь · M — звук · Пробел — прыжок/вверх
       </div>
 
       <!-- Mobile / Android Touch Controls -->
@@ -68,6 +81,7 @@
         </div>
 
         <div id="action-buttons">
+          <button id="btn-shoot" class="touch-btn hunt" aria-label="Охота / Выстрел">🎯</button>
           <button id="btn-down" class="touch-btn secondary hidden" aria-label="Вниз">▼</button>
           <button id="btn-up" class="touch-btn secondary" aria-label="Прыжок / Вверх">▲</button>
           <button id="btn-sprint" class="touch-btn secondary" aria-label="Ускорение">⚡</button>

@@ -1,0 +1,75 @@
+name: Build Android APK & Release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies & build web bundle
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
+
+      - name: Build Debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Copy APK to release artifact path
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk Ridgefall-v1.0.0.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ridgefall-Android-APK
+          path: Ridgefall-v1.0.0.apk
+
+      - name: Publish GitHub Release with APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: "Ridgefall v1.0.0 — Android APK"
+          body: |
+            ## Ridgefall — Tactical Open World 3D (Android APK)
+            Скачай `Ridgefall-v1.0.0.apk`, установи на Android и играй!
+
+            - **Открытый мир `440 × 440` м** с озером, дорогой, лесом, горами, хижиной, вышкой и вертолётной площадкой
+            - **Новые 3D-модели из Blender (`bpy`)**:
+              - Tactical Military Explorer (по референсу)
+              - Tactical Utility Helicopter (по референсу, UH-60 силуэт с FLIR и двумя турбинами)
+              - Pro Tactical 4×4 SUV (7-слотовая решётка, лебёдка, шноркель, багажник, LED-люстра, протекторная резина)
+              - Олени (`deer.glb`) и кабаны (`boar.glb`) для охоты
+            - **Процедурные звуки (Web Audio API)** — ветер, птицы/сверчки, мотор джипа, винты вертолёта, шаги, выстрел, попадание, зов животных
+            - **Смена Дня и Ночи** (`N` или кнопка `☀️`/`🌙`) со звёздным небом и фарами джипа
+          files: Ridgefall-v1.0.0.apk
+          draft: false
+          prerelease: false

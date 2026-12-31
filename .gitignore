@@ -3,3 +3,8 @@ dist/
 .DS_Store
 *.log
 .vite/
+android/local.properties
+android/.gradle/
+android/app/build/
+android/build/
+android/capacitor-cordova-android-plugins/build/
