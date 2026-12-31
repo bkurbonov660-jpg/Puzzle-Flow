@@ -1,13 +1,22 @@
 """
-Pro-grade Tactical Utility Helicopter (faithful to reference sheet 2) — headless Blender 4.x.
+HARD-SURFACE UH-60 Tactical Utility Helicopter (v2 — completely rebuilt with bmesh lofting).
+
+Strictly matched to Reference Sheet 2:
+  - NO bloated round sphere nose — angular, faceted, flat-chin UH-60 nose radome
+  - Crisp angled 4-pane armored cockpit windshield with metal mullion frame pillars
+  - Proper recessed side cockpit windows & sliding cargo doors with dual rectangular panes
+  - Hard-surface bevels + flat normals so fuselage reads as riveted metal
+  - Tapered octagonal tail boom, swept vertical tail fin, 4-blade tilted X-tail rotor
+  - Twin roof turboshaft engine nacelles with intakes & dark exhaust shrouds
+  - Chin FLIR turret, wire-strike cutters, roof beacon, landing skids
 
 Exports:
   - public/models/helicopter.glb  (and assets/models/helicopter.glb)
   - assets/blend/helicopter.blend
-  - Animated groups: MainRotor, TailRotor
-Previews:
-  - assets/previews/helicopter_front34.png
-  - assets/previews/helicopter_rear34.png
+Previews (3 angles):
+  - assets/previews/helicopter_front.png
+  - assets/previews/helicopter_side.png
+  - assets/previews/helicopter_34.png
 """
 
 import math
@@ -32,11 +41,10 @@ def clear_scene():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
-def pbr_mat(name, color, roughness=0.55, metallic=0.15, bump_strength=0.0, emission=None, emission_strength=0.0):
+def pbr_mat(name, color, roughness=0.52, metallic=0.25, emission=None, emission_strength=0.0):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
-    nt = m.node_tree
-    bsdf = nt.nodes.get("Principled BSDF")
+    bsdf = m.node_tree.nodes.get("Principled BSDF")
     if bsdf:
         bsdf.inputs["Base Color"].default_value = (*color, 1.0)
         bsdf.inputs["Roughness"].default_value = roughness
@@ -44,21 +52,10 @@ def pbr_mat(name, color, roughness=0.55, metallic=0.15, bump_strength=0.0, emiss
         if emission and emission_strength > 0:
             bsdf.inputs["Emission Color"].default_value = (*emission, 1.0)
             bsdf.inputs["Emission Strength"].default_value = emission_strength
-        if bump_strength > 0:
-            tc = nt.nodes.new("ShaderNodeTexCoord")
-            noise = nt.nodes.new("ShaderNodeTexNoise")
-            noise.inputs["Scale"].default_value = 28.0
-            noise.inputs["Detail"].default_value = 5.0
-            bump = nt.nodes.new("ShaderNodeBump")
-            bump.inputs["Strength"].default_value = bump_strength
-            bump.inputs["Distance"].default_value = 0.015
-            nt.links.new(tc.outputs["Object"], noise.inputs["Vector"])
-            nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
-            nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
     return m
 
 
-def finalize_mesh(obj, smooth=False):
+def finalize(obj, smooth=False):
     bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
@@ -68,52 +65,104 @@ def finalize_mesh(obj, smooth=False):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(obj.data)
     bm.free()
-    if smooth:
-        for p in obj.data.polygons:
-            p.use_smooth = True
+    for p in obj.data.polygons:
+        p.use_smooth = smooth
 
 
-def add_box(name, loc, scl, mat, rot=(0, 0, 0), bev=0.025, segs=2, smooth=True):
+def add_box(name, loc, scl, mat, rot=(0, 0, 0), bev=0.015, segs=1, smooth=False):
     bpy.ops.mesh.primitive_cube_add(size=1.0, location=loc, rotation=rot)
     o = bpy.context.active_object
     o.name = name
     o.scale = scl
-    finalize_mesh(o)
+    finalize(o)
     if bev > 0:
         mod = o.modifiers.new("Bevel", "BEVEL")
         mod.width = bev
         mod.segments = segs
         mod.limit_method = "ANGLE"
-        mod.angle_limit = math.radians(32)
+        mod.angle_limit = math.radians(30)
         bpy.ops.object.modifier_apply(modifier=mod.name)
-    finalize_mesh(o, smooth=smooth)
+    finalize(o, smooth=smooth)
     o.data.materials.append(mat)
     return o
 
 
-def add_cyl(name, loc, r, depth, mat, verts=16, rot=(0, 0, 0), bev=0.0, smooth=True):
+def add_cyl(name, loc, r, depth, mat, verts=12, rot=(0, 0, 0), bev=0.0, smooth=False):
     bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=r, depth=depth, location=loc, rotation=rot)
     o = bpy.context.active_object
     o.name = name
-    finalize_mesh(o)
+    finalize(o)
     if bev > 0:
         mod = o.modifiers.new("Bevel", "BEVEL")
         mod.width = bev
         mod.segments = 1
         bpy.ops.object.modifier_apply(modifier=mod.name)
-    finalize_mesh(o, smooth=smooth)
+    finalize(o, smooth=smooth)
     o.data.materials.append(mat)
     return o
 
 
-def add_sphere(name, loc, scl, mat, segs=20, rings=14, smooth=True):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=segs, ring_count=rings, radius=1.0, location=loc)
-    o = bpy.context.active_object
-    o.name = name
-    o.scale = scl
-    finalize_mesh(o, smooth=smooth)
-    o.data.materials.append(mat)
-    return o
+def build_lofted_airframe(name, mat):
+    """
+    Create a crisp, hard-surface angular UH-60 airframe lofted along Y (nose = -Y, tail = +Y).
+    Each station: (y, half_w_low, half_w_mid, half_w_top, z_bot, z_low, z_mid, z_top)
+    Produces an 8-point octagonal hard-surface cross section per station!
+    """
+    stations = [
+        # y,     wLow, wMid, wTop, zBot, zLow, zMid, zTop
+        (-3.25, 0.36, 0.48, 0.30, 0.90, 0.98, 1.24, 1.40),  # angular flat-front radome tip
+        (-2.65, 0.72, 0.90, 0.68, 0.76, 0.94, 1.32, 1.54),  # nose radar hood
+        (-2.05, 0.96, 1.08, 0.92, 0.68, 0.88, 1.44, 1.66),  # windshield lower sill (sharp break!)
+        (-1.28, 1.06, 1.16, 0.98, 0.66, 0.88, 1.62, 2.30),  # cockpit upper header (sloped windshield!)
+        (-0.55, 1.10, 1.20, 1.00, 0.66, 0.88, 1.66, 2.36),  # cockpit rear pillar
+        (1.15,  1.10, 1.20, 1.00, 0.66, 0.88, 1.66, 2.36),  # main cabin rear
+        (2.05,  0.86, 0.96, 0.78, 0.84, 1.06, 1.72, 2.26),  # rear cabin taper
+        (2.95,  0.46, 0.56, 0.44, 1.36, 1.52, 1.88, 2.18),  # tail boom root transition
+        (4.75,  0.30, 0.36, 0.28, 1.56, 1.70, 1.98, 2.22),  # tail boom mid
+        (6.45,  0.22, 0.27, 0.20, 1.70, 1.82, 2.04, 2.24),  # tail boom end
+    ]
+
+    mesh = bpy.data.meshes.new(name)
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    bm = bmesh.new()
+
+    rings = []
+    for y, wl, wm, wt, zb, zl, zm, zt in stations:
+        pts = [
+            Vector((-wl, y, zb)),
+            Vector((wl, y, zb)),
+            Vector((wm, y, zl)),
+            Vector((wm, y, zm)),
+            Vector((wt, y, zt)),
+            Vector((-wt, y, zt)),
+            Vector((-wm, y, zm)),
+            Vector((-wm, y, zl)),
+        ]
+        rings.append([bm.verts.new(p) for p in pts])
+
+    # Cap front nose & rear tail cleanly
+    bm.faces.new(rings[0][::-1])
+    bm.faces.new(rings[-1])
+
+    # Bridge adjacent station rings
+    n = 8
+    for i in range(len(rings) - 1):
+        r0 = rings[i]
+        r1 = rings[i + 1]
+        for j in range(n):
+            k = (j + 1) % n
+            bm.faces.new([r0[j], r0[k], r1[k], r1[j]])
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(mesh)
+    bm.free()
+
+    # Keep sharp hard-surface metal facets
+    for p in obj.data.polygons:
+        p.use_smooth = False
+    obj.data.materials.append(mat)
+    return obj
 
 
 def parent_keep(child, parent):
@@ -137,75 +186,90 @@ def join_into(target, parts):
 def build_helicopter():
     clear_scene()
 
-    # Palette matched closely to Reference Sheet 2 (Tactical Utility Helicopter)
-    m_olive = pbr_mat("Heli_OliveDrab", (0.24, 0.27, 0.20), roughness=0.58, metallic=0.22, bump_strength=0.06)
-    m_olive_dark = pbr_mat("Heli_OliveDark", (0.16, 0.18, 0.14), roughness=0.62, metallic=0.28)
-    m_gunmetal = pbr_mat("Heli_Gunmetal", (0.14, 0.15, 0.16), roughness=0.38, metallic=0.72)
-    m_glass = pbr_mat("Heli_Glass", (0.09, 0.14, 0.18), roughness=0.08, metallic=0.35)
-    m_exhaust = pbr_mat("Heli_Exhaust", (0.10, 0.09, 0.08), roughness=0.45, metallic=0.82)
-    m_blade = pbr_mat("Heli_Blade", (0.13, 0.14, 0.14), roughness=0.48, metallic=0.38)
-    m_beacon = pbr_mat("Heli_Beacon", (0.95, 0.15, 0.08), roughness=0.15, emission=(1.0, 0.16, 0.08), emission_strength=4.0)
+    m_olive = pbr_mat("Heli_OliveDrab", (0.25, 0.28, 0.20), roughness=0.56, metallic=0.28)
+    m_olive_dark = pbr_mat("Heli_OliveDark", (0.16, 0.18, 0.13), roughness=0.62, metallic=0.32)
+    m_gunmetal = pbr_mat("Heli_Gunmetal", (0.14, 0.15, 0.16), roughness=0.38, metallic=0.78)
+    m_glass = pbr_mat("Heli_Glass", (0.07, 0.14, 0.19), roughness=0.06, metallic=0.45)
+    m_exhaust = pbr_mat("Heli_Exhaust", (0.08, 0.08, 0.07), roughness=0.44, metallic=0.86)
+    m_blade = pbr_mat("Heli_Blade", (0.11, 0.12, 0.12), roughness=0.48, metallic=0.40)
+    m_beacon = pbr_mat("Heli_Beacon", (0.95, 0.16, 0.08), roughness=0.14, emission=(1.0, 0.18, 0.08), emission_strength=4.5)
 
     root = bpy.data.objects.new("Heli_Root", None)
     bpy.context.collection.objects.link(root)
 
-    # Forward faces -Y in Blender (= +Z in Three.js)
-    hull = add_box("Heli_Fuselage", (0, 0.10, 1.50), (2.25, 4.65, 1.72), m_olive, bev=0.34, segs=3)
+    # 1. Lofted Hard-Surface UH-60 Airframe
+    hull = build_lofted_airframe("Heli_Fuselage", m_olive)
     parts = []
 
-    # Sculpted tapered nose
-    parts.append(add_sphere("NoseCone", (0, -2.18, 1.32), (1.06, 1.25, 0.72), m_olive, segs=22, rings=14))
-    # Nose chin FLIR turret sensor ball (signature detail from reference!)
-    parts.append(add_cyl("FLIR_Mount", (0, -2.85, 0.78), 0.16, 0.24, m_gunmetal, verts=12))
-    parts.append(add_sphere("FLIR_Ball", (0, -2.92, 0.62), (0.24, 0.24, 0.24), m_olive_dark, segs=16, rings=12))
-    parts.append(add_cyl("FLIR_Lens", (0, -3.14, 0.62), 0.11, 0.08, m_glass, verts=14, rot=(math.radians(90), 0, 0)))
+    # 2. Angled Armored Cockpit Windshield (large flush panes + crisp metal mullions!)
+    # Windshield slope runs from (-2.05, Z=1.66) to (-1.28, Z=2.30) -> dy=0.77, dz=0.64 (~50 deg lean back!)
+    w_rot = (math.radians(-50), 0, 0)
+    # Recessed black frame backing behind glass
+    parts.append(add_box("CockpitGlassBack", (0, -1.67, 1.97), (1.84, 0.08, 0.94), m_olive_dark, rot=w_rot, bev=0.01))
+    # Two main front windshield panes
+    for sx in (-0.45, 0.45):
+        parts.append(add_box(f"Windshield_{sx}", (sx, -1.72, 2.00), (0.76, 0.05, 0.86), m_glass, rot=w_rot, bev=0.008))
+    # Center & outer armored windshield frame pillars (mullions)
+    parts.append(add_box("WS_CenterPillar", (0, -1.73, 2.01), (0.09, 0.08, 0.92), m_olive_dark, rot=w_rot, bev=0.01))
+    for sx in (-0.90, 0.90):
+        parts.append(add_box(f"WS_SidePillar_{sx}", (sx, -1.71, 1.99), (0.10, 0.08, 0.92), m_olive_dark, rot=w_rot, bev=0.01))
+    # Eyebrow upper tint panes
+    for sx in (-0.45, 0.45):
+        parts.append(add_box(f"EyebrowGlass_{sx}", (sx, -1.16, 2.34), (0.70, 0.28, 0.05), m_glass, rot=(math.radians(-4), 0, 0), bev=0.005))
 
-    # Angled armored cockpit canopy & glass windows
-    parts.append(add_box("CockpitSlope", (0, -1.68, 1.88), (1.92, 1.48, 0.96), m_olive, rot=(math.radians(32), 0, 0), bev=0.14, segs=2))
-    for sx in (-0.46, 0.46):
-        parts.append(add_box(f"Windshield_{sx}", (sx, -2.26, 2.02), (0.76, 0.14, 0.78), m_glass, rot=(math.radians(34), 0, 0), bev=0.02))
-    # Side cockpit & sliding door windows (dual panes each side like reference!)
-    for sx in (-1.13, 1.13):
-        parts.append(add_box(f"SideCockpitWin_{sx}", (sx * 0.94, -1.48, 1.72), (0.08, 0.92, 0.68), m_glass, bev=0.02))
-        parts.append(add_box(f"DoorWinA_{sx}", (sx, -0.05, 1.66), (0.07, 0.68, 0.78), m_glass, bev=0.02))
-        parts.append(add_box(f"DoorWinB_{sx}", (sx, 0.85, 1.66), (0.07, 0.68, 0.78), m_glass, bev=0.02))
-        # Door rail frame detail
-        parts.append(add_box(f"DoorFrame_{sx}", (sx * 1.01, 0.40, 1.18), (0.04, 1.95, 0.06), m_olive_dark, bev=0.008))
-        # Side stub wing sensor pod
-        parts.append(add_box(f"SidePod_{sx}", (sx * 1.12, -0.35, 2.28), (0.36, 0.75, 0.24), m_olive_dark, bev=0.04))
+    # 3. Chin Nose Sensor Turret (FLIR ball + glass lens) & armored nose plates
+    parts.append(add_box("NoseChinPlate", (0, -2.75, 0.80), (0.95, 0.65, 0.14), m_olive_dark, bev=0.02))
+    parts.append(add_cyl("FLIR_Mount", (0, -2.98, 0.66), 0.15, 0.18, m_gunmetal, verts=12))
+    parts.append(add_cyl("FLIR_Housing", (0, -3.02, 0.50), 0.21, 0.24, m_olive_dark, verts=12, rot=(math.radians(90), 0, 0), bev=0.03))
+    parts.append(add_cyl("FLIR_Lens", (0, -3.15, 0.50), 0.12, 0.06, m_glass, verts=12, rot=(math.radians(90), 0, 0)))
 
-    # Twin Turboshaft Engine Nacelles on roof (signature UH-60/utility silhouette!)
-    parts.append(add_box("UpperDeck", (0, 0.45, 2.50), (1.72, 3.15, 0.56), m_olive, bev=0.14, segs=2))
-    for sx in (-0.72, 0.72):
-        parts.append(add_cyl(f"EngineNacelle_{sx}", (sx, 0.15, 2.66), 0.38, 2.15, m_olive, verts=16, rot=(math.radians(90), 0, 0), bev=0.06))
-        parts.append(add_cyl(f"EngineIntake_{sx}", (sx, -0.92, 2.66), 0.30, 0.22, m_exhaust, verts=16, rot=(math.radians(90), 0, 0)))
-        parts.append(add_cyl(f"EngineExhaust_{sx}", (sx * 1.16, 1.32, 2.68), 0.26, 0.62, m_exhaust, verts=14, rot=(math.radians(82), 0, math.radians(-18 if sx > 0 else 18))))
+    # Lower wire-strike cutter & pitot sensors
+    parts.append(add_box("WireCutter_Top", (0, -1.38, 2.52), (0.05, 0.44, 0.34), m_gunmetal, rot=(math.radians(-30), 0, 0), bev=0.006))
+    parts.append(add_box("WireCutter_Bot", (0, -2.35, 0.52), (0.05, 0.38, 0.28), m_gunmetal, rot=(math.radians(28), 0, 0), bev=0.006))
 
-    # Wire-strike cutter & roof antennas
-    parts.append(add_box("WireCutter_Top", (0, -1.35, 2.62), (0.06, 0.48, 0.38), m_gunmetal, rot=(math.radians(-30), 0, 0), bev=0.008))
-    parts.append(add_cyl("RoofBeaconBase", (0, 1.55, 2.86), 0.10, 0.16, m_gunmetal, verts=10))
-    parts.append(add_sphere("RoofBeacon", (0, 1.55, 2.98), (0.09, 0.09, 0.10), m_beacon, segs=10, rings=8))
+    # 4. Crisp Side Cockpit Windows & Sliding Cargo Doors (dual recessed panes each side!)
+    for sx in (-1, 1):
+        # Side cockpit triangular-feel armored window
+        parts.append(add_box(f"CockpitSideFrame_{sx}", (sx * 1.15, -1.10, 1.72), (0.06, 0.88, 0.72), m_olive_dark, bev=0.01))
+        parts.append(add_box(f"CockpitSideGlass_{sx}", (sx * 1.18, -1.10, 1.72), (0.04, 0.74, 0.58), m_glass, bev=0.006))
+        # Crew front small door with tall window
+        parts.append(add_box(f"CrewDoor_{sx}", (sx * 1.18, -0.42, 1.48), (0.06, 0.42, 1.18), m_olive_dark, bev=0.012))
+        parts.append(add_box(f"CrewWin_{sx}", (sx * 1.21, -0.42, 1.72), (0.04, 0.28, 0.52), m_glass, bev=0.005))
+        # Main sliding cargo door outline + dual rectangular panes
+        parts.append(add_box(f"CargoDoorPanel_{sx}", (sx * 1.18, 0.46, 1.48), (0.06, 1.24, 1.16), m_olive_dark, bev=0.012))
+        parts.append(add_box(f"CargoWin1_{sx}", (sx * 1.21, 0.16, 1.72), (0.04, 0.44, 0.56), m_glass, bev=0.006))
+        parts.append(add_box(f"CargoWin2_{sx}", (sx * 1.21, 0.74, 1.72), (0.04, 0.44, 0.56), m_glass, bev=0.006))
+        # Sliding door track rails (top & bottom)
+        parts.append(add_box(f"DoorRailTop_{sx}", (sx * 1.20, 0.65, 2.09), (0.06, 1.85, 0.05), m_gunmetal, bev=0.006))
+        parts.append(add_box(f"DoorRailBot_{sx}", (sx * 1.20, 0.65, 0.88), (0.06, 1.85, 0.05), m_gunmetal, bev=0.006))
+        # Small upper side sensor fairing
+        parts.append(add_box(f"SensorPod_{sx}", (sx * 1.26, -0.62, 2.24), (0.28, 0.62, 0.20), m_olive_dark, bev=0.02))
 
-    # Tapered Tail Boom
-    parts.append(add_box("TailBoom_Mid", (0, 3.45, 1.98), (0.92, 2.75, 0.88), m_olive, rot=(math.radians(5), 0, 0), bev=0.18, segs=2))
-    parts.append(add_box("TailBoom_End", (0, 5.45, 2.16), (0.56, 2.35, 0.62), m_olive, rot=(math.radians(4), 0, 0), bev=0.12, segs=2))
-    # Horizontal Stabilizer (wide flat rear wing)
-    parts.append(add_box("HorizStab", (0, 5.98, 2.16), (3.10, 0.72, 0.12), m_olive, bev=0.03))
-    # Tall swept vertical tail fin (like reference!)
-    parts.append(add_box("TailFin", (0, 6.72, 3.12), (0.28, 1.38, 2.35), m_olive, rot=(math.radians(-26), 0, 0), bev=0.06, segs=2))
-    parts.append(add_box("TailFinCap", (0, 7.22, 4.18), (0.34, 0.68, 0.24), m_olive_dark, rot=(math.radians(-26), 0, 0), bev=0.04))
-    # Lower tail skid guard
-    parts.append(add_box("TailGuard", (0, 6.38, 1.55), (0.10, 0.72, 0.42), m_gunmetal, rot=(math.radians(24), 0, 0), bev=0.02))
+    # 5. Twin Turboshaft Engine Nacelles (angular UH-60 cowlings!)
+    parts.append(add_box("UpperDeck", (0, 0.25, 2.50), (1.42, 2.65, 0.42), m_olive, bev=0.05))
+    for sx in (-0.74, 0.74):
+        parts.append(add_box(f"EngineCowling_{sx}", (sx, 0.22, 2.58), (0.64, 2.25, 0.56), m_olive, bev=0.08, segs=1))
+        parts.append(add_cyl(f"EngineIntake_{sx}", (sx, -0.92, 2.58), 0.24, 0.16, m_exhaust, verts=12, rot=(math.radians(90), 0, 0)))
+        parts.append(add_cyl(f"EngineExhaust_{sx}", (sx * 1.18, 1.38, 2.60), 0.24, 0.54, m_exhaust, verts=12, rot=(math.radians(82), 0, math.radians(-20 if sx > 0 else 20))))
 
-    # Heavy Landing Skids resting cleanly at Z = 0
-    for sx in (-1.30, 1.30):
-        parts.append(add_cyl(f"SkidTube_{sx}", (sx, -0.15, 0.09), 0.088, 4.65, m_gunmetal, verts=12, rot=(math.radians(90), 0, 0)))
-        parts.append(add_cyl(f"SkidTip_{sx}", (sx, -2.62, 0.24), 0.085, 0.68, m_gunmetal, verts=12, rot=(math.radians(52), 0, 0)))
-        # Cross struts into fuselage belly
-        parts.append(add_cyl(f"StrutF_{sx}", (sx * 0.80, -1.25, 0.56), 0.065, 1.05, m_gunmetal, verts=10, rot=(0, math.radians(-28 if sx > 0 else 28), 0)))
-        parts.append(add_cyl(f"StrutR_{sx}", (sx * 0.80, 0.78, 0.56), 0.065, 1.05, m_gunmetal, verts=10, rot=(0, math.radians(-28 if sx > 0 else 28), 0)))
-        # Step bar
-        parts.append(add_box(f"StepBar_{sx}", (sx * 0.96, 0.25, 0.72), (0.18, 1.75, 0.05), m_olive_dark, bev=0.01))
+    # Roof anti-collision beacon & antennas
+    parts.append(add_cyl("BeaconBase", (0, 1.48, 2.78), 0.09, 0.14, m_gunmetal, verts=8))
+    parts.append(add_cyl("RoofBeacon", (0, 1.48, 2.90), 0.075, 0.12, m_beacon, verts=10))
+    parts.append(add_box("TailAntenna", (0, 3.85, 2.34), (0.04, 0.22, 0.26), m_gunmetal, rot=(math.radians(-22), 0, 0)))
+
+    # 6. Swept Vertical Tail Fin, Horizontal Stabilizer & Guard Skid
+    parts.append(add_box("TailFin", (0, 6.72, 3.16), (0.24, 1.24, 2.24), m_olive, rot=(math.radians(-28), 0, 0), bev=0.03))
+    parts.append(add_box("TailFinTop", (0, 7.22, 4.18), (0.28, 0.58, 0.20), m_olive_dark, rot=(math.radians(-28), 0, 0), bev=0.02))
+    parts.append(add_box("HorizStab", (0, 6.08, 2.08), (3.18, 0.68, 0.11), m_olive, bev=0.02))
+    parts.append(add_box("TailSkid", (0, 6.32, 1.48), (0.08, 0.66, 0.42), m_gunmetal, rot=(math.radians(24), 0, 0), bev=0.015))
+
+    # 7. Heavy Landing Skids resting cleanly at Z = 0
+    for sx in (-1.32, 1.32):
+        parts.append(add_cyl(f"SkidTube_{sx}", (sx, -0.25, 0.085), 0.082, 4.70, m_gunmetal, verts=10, rot=(math.radians(90), 0, 0)))
+        parts.append(add_cyl(f"SkidTip_{sx}", (sx, -2.72, 0.23), 0.080, 0.66, m_gunmetal, verts=10, rot=(math.radians(52), 0, 0)))
+        parts.append(add_cyl(f"StrutF_{sx}", (sx * 0.80, -1.30, 0.48), 0.058, 0.92, m_gunmetal, verts=8, rot=(0, math.radians(-28 if sx > 0 else 28), 0)))
+        parts.append(add_cyl(f"StrutR_{sx}", (sx * 0.80, 0.78, 0.48), 0.058, 0.92, m_gunmetal, verts=8, rot=(0, math.radians(-28 if sx > 0 else 28), 0)))
+        parts.append(add_box(f"StepBar_{sx}", (sx * 0.96, 0.25, 0.62), (0.18, 1.75, 0.045), m_olive_dark, bev=0.008))
 
     join_into(hull, parts)
     parent_keep(hull, root)
@@ -213,34 +277,36 @@ def build_helicopter():
     # ===== MAIN ROTOR (separate group pivoted at mast center for spin) =====
     main_rotor = bpy.data.objects.new("MainRotor", None)
     bpy.context.collection.objects.link(main_rotor)
-    main_rotor.location = (0, 0.02, 3.25)
+    main_rotor.location = (0, 0.02, 3.22)
     parent_keep(main_rotor, root)
 
-    hub = add_cyl("RotorHub", (0, 0.02, 3.28), 0.34, 0.22, m_gunmetal, verts=12, bev=0.03)
-    mr_parts = [add_cyl("RotorMast", (0, 0.02, 2.98), 0.14, 0.58, m_gunmetal, verts=12)]
-    mr_parts.append(add_cyl("RotorCap", (0, 0.02, 3.42), 0.20, 0.12, m_olive_dark, verts=12, bev=0.02))
+    hub = add_cyl("RotorHub", (0, 0.02, 3.24), 0.34, 0.20, m_gunmetal, verts=12, bev=0.025)
+    mr_parts = [
+        add_cyl("RotorMast", (0, 0.02, 2.94), 0.14, 0.56, m_gunmetal, verts=10),
+        add_cyl("RotorCap", (0, 0.02, 3.38), 0.20, 0.12, m_olive_dark, verts=10, bev=0.02),
+    ]
     for i in range(4):
         ang = i * (math.pi / 2.0) + math.radians(45)
         bx = math.cos(ang) * 2.85
         by = 0.02 + math.sin(ang) * 2.85
-        mr_parts.append(add_box(f"BladeGrip_{i}", (math.cos(ang) * 0.48, 0.02 + math.sin(ang) * 0.48, 3.28), (0.58, 0.22, 0.12), m_gunmetal, rot=(0, 0, ang), bev=0.015))
-        mr_parts.append(add_box(f"MainBlade_{i}", (bx, by, 3.30), (4.85, 0.34, 0.055), m_blade, rot=(0, 0, ang), bev=0.012))
+        mr_parts.append(add_box(f"BladeGrip_{i}", (math.cos(ang) * 0.48, 0.02 + math.sin(ang) * 0.48, 3.24), (0.58, 0.22, 0.11), m_gunmetal, rot=(0, 0, ang), bev=0.012))
+        mr_parts.append(add_box(f"MainBlade_{i}", (bx, by, 3.26), (4.85, 0.34, 0.05), m_blade, rot=(0, 0, ang), bev=0.01))
     join_into(hub, mr_parts)
     parent_keep(hub, main_rotor)
 
-    # ===== TAIL ROTOR (4-blade tactical X-rotor on left side of tail fin) =====
+    # ===== TAIL ROTOR (4-blade tactical X-rotor) =====
     tail_rotor = bpy.data.objects.new("TailRotor", None)
     bpy.context.collection.objects.link(tail_rotor)
-    tail_rotor.location = (0.34, 7.22, 3.92)
+    tail_rotor.location = (0.32, 7.22, 3.92)
     parent_keep(tail_rotor, root)
 
-    thub = add_cyl("TailRotorHub", (0.34, 7.22, 3.92), 0.16, 0.18, m_gunmetal, verts=10, rot=(0, math.radians(90), 0))
+    thub = add_cyl("TailRotorHub", (0.32, 7.22, 3.92), 0.15, 0.18, m_gunmetal, verts=10, rot=(0, math.radians(90), 0))
     tr_parts = []
     for i in range(4):
         ang = i * (math.pi / 2.0) + math.radians(32)
         dy = math.cos(ang) * 0.62
         dz = math.sin(ang) * 0.62
-        tr_parts.append(add_box(f"TailBlade_{i}", (0.38, 7.22 + dy, 3.92 + dz), (0.045, 1.12, 0.14), m_blade, rot=(ang, 0, 0), bev=0.008))
+        tr_parts.append(add_box(f"TailBlade_{i}", (0.36, 7.22 + dy, 3.92 + dz), (0.04, 1.12, 0.14), m_blade, rot=(ang, 0, 0), bev=0.008))
     join_into(thub, tr_parts)
     parent_keep(thub, tail_rotor)
 
@@ -284,13 +350,7 @@ def export_model(root):
 
     sel(root)
     out = os.path.join(PUBLIC_MODELS, "helicopter.glb")
-    bpy.ops.export_scene.gltf(
-        filepath=out,
-        export_format="GLB",
-        use_selection=True,
-        export_yup=True,
-        export_apply=True,
-    )
+    bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", use_selection=True, export_yup=True, export_apply=True)
     shutil.copy2(out, os.path.join(ASSET_MODELS, "helicopter.glb"))
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(BLEND_DIR, "helicopter.blend"))
     return out
@@ -303,7 +363,7 @@ def render_previews():
     scene.cycles.samples = 48
     scene.cycles.use_denoising = False
     scene.render.resolution_x = 1024
-    scene.render.resolution_y = 680
+    scene.render.resolution_y = 640
     scene.render.image_settings.file_format = "PNG"
 
     world = bpy.data.worlds.new("Studio")
@@ -316,7 +376,7 @@ def render_previews():
 
     bpy.ops.mesh.primitive_plane_add(size=45, location=(0, 0, 0))
     floor = bpy.context.active_object
-    floor.data.materials.append(pbr_mat("Floor", (0.70, 0.72, 0.74), roughness=0.78))
+    floor.data.materials.append(pbr_mat("Floor", (0.68, 0.70, 0.72), roughness=0.78, metallic=0.0))
 
     def area(name, loc, energy, size, color):
         ld = bpy.data.lights.new(name, "AREA")
@@ -326,10 +386,10 @@ def render_previews():
         lo = bpy.data.objects.new(name, ld)
         bpy.context.collection.objects.link(lo)
         lo.location = Vector(loc)
-        lo.rotation_euler = (Vector((0, 1.2, 2.0)) - lo.location).to_track_quat("-Z", "Y").to_euler()
+        lo.rotation_euler = (Vector((0, 1.0, 2.0)) - lo.location).to_track_quat("-Z", "Y").to_euler()
 
-    area("Key", (8.5, -8.5, 7.2), 620, 4.5, (1.0, 0.96, 0.90))
-    area("Fill", (-8.0, -4.0, 4.8), 320, 5.0, (0.80, 0.89, 1.0))
+    area("Key", (8.5, -8.5, 7.2), 660, 4.5, (1.0, 0.96, 0.90))
+    area("Fill", (-8.0, -4.0, 4.8), 340, 5.0, (0.80, 0.89, 1.0))
     area("Rim", (-4.0, 10.5, 6.0), 420, 4.0, (1.0, 1.0, 1.0))
 
     cd = bpy.data.cameras.new("Cam")
@@ -338,12 +398,13 @@ def render_previews():
     bpy.context.collection.objects.link(cam)
     scene.camera = cam
 
-    for fname, loc in (
-        ("helicopter_front34.png", (7.8, -8.2, 4.2)),
-        ("helicopter_rear34.png", (-7.6, 9.8, 4.6)),
+    for fname, loc, tgt in (
+        ("helicopter_front.png", (0.0, -10.8, 2.4), (0, 0.0, 1.9)),
+        ("helicopter_side.png", (14.2, 1.8, 2.4), (0, 1.8, 1.9)),
+        ("helicopter_34.png", (7.6, -8.2, 4.1), (0, 1.0, 1.95)),
     ):
         cam.location = Vector(loc)
-        cam.rotation_euler = (Vector((0, 1.4, 2.0)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+        cam.rotation_euler = (Vector(tgt) - cam.location).to_track_quat("-Z", "Y").to_euler()
         scene.render.filepath = os.path.join(PREVIEWS_DIR, fname)
         bpy.ops.render.render(write_still=True)
 
@@ -353,7 +414,7 @@ def main():
     verts, tris, dims, mats = collect_stats(root)
     out = export_model(root)
     render_previews()
-    print(f"HELI_STATS: verts={verts} tris={tris} dims=({dims.x:.2f}x{dims.y:.2f}x{dims.z:.2f}m)")
+    print(f"HELI_V2_STATS: verts={verts} tris={tris} dims=({dims.x:.2f}x{dims.y:.2f}x{dims.z:.2f}m)")
     print(f"MATERIALS: {', '.join(mats)}")
     print(f"GLB: {out}")
 

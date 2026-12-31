@@ -1,0 +1,73 @@
+class_name TerrainMath
+extends RefCounted
+
+const WORLD_SIZE: float = 440.0
+const WORLD_HALF: float = 220.0
+const WATER_LEVEL: float = -1.2
+
+static func get_road_distance(x: float, z: float) -> float:
+	var angle: float = atan2(z, x)
+	var target_r: float = 62.0 + sin(angle * 2.0 + 0.4) * 14.0 + cos(angle * 3.0) * 8.0
+	var dist: float = sqrt(x * x + z * z)
+	var loop_d: float = absf(dist - target_r)
+	var spur_d: float = absf(x) if (z < 4.0 and z > -64.0) else 999.0
+	return minf(loop_d, spur_d)
+
+static func is_on_lake(x: float, z: float) -> bool:
+	var lx: float = (x + 68.0) * 0.9
+	var lz: float = (z - 56.0) * 1.12
+	return sqrt(lx * lx + lz * lz) < 38.0
+
+static func get_height(x: float, z: float) -> float:
+	var d: float = sqrt(x * x + z * z)
+	var h: float = (
+		sin(x * 0.022) * cos(z * 0.020) * 5.2
+		+ sin(x * 0.055 + 1.3) * sin(z * 0.048 - 0.7) * 2.1
+		+ cos((x + z) * 0.032) * 1.4
+	)
+
+	var rim_t: float = clampf((d - 115.0) / 85.0, 0.0, 1.0)
+	var rim_s: float = rim_t * rim_t * (3.0 - 2.0 * rim_t)
+	var ang: float = atan2(z, x)
+	var peak_noise: float = 1.0 + 0.38 * sin(ang * 5.0 + 0.8) + 0.25 * cos(ang * 9.0 - 0.4)
+	h += rim_s * 38.0 * peak_noise
+
+	# North-east plateau for watchtower
+	var tower_d: float = sqrt((x - 42.0) * (x - 42.0) + (z + 38.0) * (z + 38.0))
+	if tower_d < 22.0:
+		var tt: float = clampf(1.0 - tower_d / 22.0, 0.0, 1.0)
+		var ts: float = tt * tt * (3.0 - 2.0 * tt)
+		h = lerpf(h, 9.2, ts)
+
+	# Flat central plaza for cabin, helipad H, jeep & UH-60
+	if d < 34.0:
+		var pt: float = clampf(1.0 - d / 34.0, 0.0, 1.0)
+		var ps: float = pt * pt * (3.0 - 2.0 * pt)
+		h = lerpf(h, 0.0, ps)
+
+	# Scenic valley lake basin
+	var lx: float = (x + 68.0) * 0.9
+	var lz: float = (z - 56.0) * 1.12
+	var lr: float = sqrt(lx * lx + lz * lz)
+	if lr < 46.0:
+		var lt: float = clampf(1.0 - lr / 46.0, 0.0, 1.0)
+		var ls: float = lt * lt * (3.0 - 2.0 * lt)
+		h = lerpf(h, -4.6, ls)
+
+	# Smoothly flatten terrain under the dirt road loop
+	var rd: float = get_road_distance(x, z)
+	if rd < 9.5 and lr > 42.0:
+		var rt: float = clampf(1.0 - rd / 9.5, 0.0, 1.0)
+		var rs: float = rt * rt * (3.0 - 2.0 * rt)
+		var base_road_h: float = maxf(0.15, h * 0.55)
+		h = lerpf(h, base_road_h, rs * 0.65)
+
+	return h
+
+static func get_normal(x: float, z: float) -> Vector3:
+	var e: float = 0.6
+	var hL: float = get_height(x - e, z)
+	var hR: float = get_height(x + e, z)
+	var hD: float = get_height(x, z - e)
+	var hU: float = get_height(x, z + e)
+	return Vector3(hL - hR, 2.0 * e, hD - hU).normalized()

@@ -1,4 +1,4 @@
-name: Build Android APK & Release
+name: Build Godot 4 Android APK & Release
 
 on:
   push:
@@ -9,67 +9,93 @@ on:
 permissions:
   contents: write
 
+env:
+  GODOT_VERSION: "4.3-stable"
+  GODOT_TEMPLATES_DIR: "/home/runner/.local/share/godot/export_templates/4.3.stable"
+
 jobs:
-  build-android:
+  build-godot-apk:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Setup Java 21
+      - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 17
 
-      - name: Accept Android SDK licenses
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-
-      - name: Install dependencies & build web bundle
+      - name: Setup Godot 4.3 & Export Templates
         run: |
-          npm ci
-          npm run build
-          npx cap sync android
+          mkdir -p "$HOME/.local/bin" "$GODOT_TEMPLATES_DIR"
+          curl -fsSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/
+          mv "/tmp/Godot_v${GODOT_VERSION}_linux.x86_64" "$HOME/.local/bin/godot4"
+          chmod +x "$HOME/.local/bin/godot4"
+          rm -f /tmp/godot.zip
 
-      - name: Build Debug APK
-        working-directory: android
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          curl -fsSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/templates.tpz
+          unzip -q /tmp/templates.tpz -d /tmp/templates_extract
+          mv /tmp/templates_extract/templates/* "$GODOT_TEMPLATES_DIR/"
+          rm -rf /tmp/templates.tpz /tmp/templates_extract
 
-      - name: Copy APK to release artifact path
+      - name: Configure Godot Android SDK & Debug Keystore
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk Ridgefall-v1.0.0.apk
+          mkdir -p "$HOME/.config/godot" "$HOME/.android"
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v \
+              -keystore "$HOME/.android/debug.keystore" \
+              -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          cat <<EOF > "$HOME/.config/godot/editor_settings-4.tres"
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/java_sdk_path = "${JAVA_HOME}"
+          export/android/android_sdk_path = "${ANDROID_HOME}"
+          export/android/debug_keystore = "$HOME/.android/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+
+      - name: Import Godot project assets
+        run: |
+          "$HOME/.local/bin/godot4" --headless --path godot --import --quit
+
+      - name: Export Native Android APK
+        run: |
+          "$HOME/.local/bin/godot4" --headless --path godot --export-debug "Android" "../Ridgefall-v2.0.0-Godot4.apk"
+          ls -lh Ridgefall-v2.0.0-Godot4.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Ridgefall-Android-APK
-          path: Ridgefall-v1.0.0.apk
+          name: Ridgefall-Godot4-APK
+          path: Ridgefall-v2.0.0-Godot4.apk
 
-      - name: Publish GitHub Release with APK
+      - name: Publish GitHub Release v2.0.0
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0
-          name: "Ridgefall v1.0.0 — Android APK"
+          tag_name: v2.0.0
+          name: "Ridgefall v2.0.0 — Native Godot 4.3 Engine (60 FPS + Real Physics)"
           body: |
-            ## Ridgefall — Tactical Open World 3D (Android APK)
-            Скачай `Ridgefall-v1.0.0.apk`, установи на Android и играй!
+            ## Ridgefall v2.0.0 — Полный переход на нативный Godot 4.3!
+            Скачай `Ridgefall-v2.0.0-Godot4.apk`, установи на Android и наслаждайся настоящей 3D-физикой и стабильным FPS!
 
-            - **Открытый мир `440 × 440` м** с озером, дорогой, лесом, горами, хижиной, вышкой и вертолётной площадкой
-            - **Новые 3D-модели из Blender (`bpy`)**:
-              - Tactical Military Explorer (по референсу)
-              - Tactical Utility Helicopter (по референсу, UH-60 силуэт с FLIR и двумя турбинами)
-              - Pro Tactical 4×4 SUV (7-слотовая решётка, лебёдка, шноркель, багажник, LED-люстра, протекторная резина)
-              - Олени (`deer.glb`) и кабаны (`boar.glb`) для охоты
-            - **Процедурные звуки (Web Audio API)** — ветер, птицы/сверчки, мотор джипа, винты вертолёта, шаги, выстрел, попадание, зов животных
-            - **Смена Дня и Ночи** (`N` или кнопка `☀️`/`🌙`) со звёздным небом и фарами джипа
-          files: Ridgefall-v1.0.0.apk
+            ### Что нового в v2.0.0:
+            - **Нативный движок Godot 4.3 (GL Compatibility)** вместо WebView/Three.js — цель 50–60 FPS на Android
+            - **Реальная 3D-физика**:
+              - Персонаж (`CharacterBody3D`): скольжение по склонам, гравитация, прыжок, спринт, реальные коллизии с миром
+              - Джип 4×4 (`VehicleBody3D` + 4 `VehicleWheel3D`): подвеска, сцепление, инерция, масса `1650 кг`, ручник
+              - Вертолёт UH-60 (`RigidBody3D`): масса `2800 кг`, подъёмная сила от оборотов ротора, тангаж/крен с автостабилизацией, посадка на полозья
+              - Коллизии (`CollisionShape3D`) у террейна, хижины, вышки, площадки `H`, деревьев и валунов
+            - **Новый hard-surface вертолёт UH-60** (`helicopter.glb`, `3 460` tris): гранёный нос, наклонное лобовое стекло с переплётом, сдвижные двери, две турбины, FLIR
+            - **Охотничья винтовка** (`rifle.glb`, `2 984` tris) в правой руке (`Arm_R`): оптика, затвор, отдача, дульная вспышка, трассер, баллистика и реакция животных
+            - **Процедурные PBR-текстуры**: земля (`ground_albedo/normal/roughness.png`) и тактические панели металла (`metal_panel_albedo/normal/roughness.png`)
+            - **Исправлен UI**: плашка `[E] Джип / Вертолёт` перенесена вниз над кнопкой `E` + переключатель качества `НИЗК / СРЕД / ВЫС`
+            - **Процедурный звук (Web Audio → Godot AudioStreamGenerator)** — выстрел, попадание, шаги, мотор джипа, лопасти вертолёта
+          files: Ridgefall-v2.0.0-Godot4.apk
           draft: false
           prerelease: false
