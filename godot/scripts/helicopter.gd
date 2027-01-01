@@ -6,6 +6,7 @@ const GRAVITY_VAL: float = 18.0
 
 var main_rotor: Node3D
 var tail_rotor: Node3D
+var rotor_dust: CPUParticles3D
 var rotor_rpm: float = 0.0
 var is_piloted: bool = false
 
@@ -31,13 +32,65 @@ func _ready() -> void:
 		cs.position = Vector3(sx, 0.11, 0.25)
 		add_child(cs)
 
-	# Keep clean hard-surface UH-60 PBR materials (NO expensive triplanar on mobile!)
 	var scene: PackedScene = load("res://models/helicopter.glb")
 	if scene:
 		var mdl: Node3D = scene.instantiate()
 		add_child(mdl)
 		main_rotor = mdl.find_child("MainRotor", true, false)
 		tail_rotor = mdl.find_child("TailRotor", true, false)
+
+	# Lightweight grounded contact shadow blob
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(5.2, 8.6)
+	mi.mesh = q
+	mi.position = Vector3(0, 0.05, 0.2)
+	mi.rotation_degrees = Vector3(-90, 0, 0)
+	var grad := Gradient.new()
+	grad.set_color(0, Color(0.0, 0.0, 0.0, 0.44))
+	grad.set_color(1, Color(0.0, 0.0, 0.0, 0.0))
+	var gt := GradientTexture2D.new()
+	gt.gradient = grad
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(0.5, 0.0)
+	gt.width = 48
+	gt.height = 48
+	var smat := StandardMaterial3D.new()
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.albedo_texture = gt
+	smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mi.material_override = smat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+	# Lightweight CPUParticles3D rotor wash dust
+	rotor_dust = CPUParticles3D.new()
+	rotor_dust.position = Vector3(0, 0.2, 0.2)
+	rotor_dust.amount = 16
+	rotor_dust.lifetime = 0.85
+	rotor_dust.emitting = false
+	var sp := SphereMesh.new()
+	sp.radius = 0.55
+	sp.height = 0.65
+	sp.radial_segments = 6
+	sp.rings = 3
+	var pm := StandardMaterial3D.new()
+	pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pm.albedo_color = Color(0.72, 0.66, 0.54, 0.26)
+	sp.material = pm
+	rotor_dust.mesh = sp
+	rotor_dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	rotor_dust.emission_ring_radius = 3.2
+	rotor_dust.emission_ring_inner_radius = 1.6
+	rotor_dust.direction = Vector3(0, 0.3, 0)
+	rotor_dust.spread = 180.0
+	rotor_dust.initial_velocity_min = 2.0
+	rotor_dust.initial_velocity_max = 4.2
+	rotor_dust.gravity = Vector3(0, 0.4, 0)
+	add_child(rotor_dust)
 
 func flight_step(delta: float, move_vec: Vector2, climb: float, boost: bool) -> void:
 	var target_rpm := 1.0 if is_piloted else 0.0
@@ -47,6 +100,9 @@ func flight_step(delta: float, move_vec: Vector2, climb: float, boost: bool) -> 
 		main_rotor.rotate_y(rotor_rpm * 24.0 * delta)
 	if tail_rotor:
 		tail_rotor.rotate_x(rotor_rpm * 38.0 * delta)
+	if rotor_dust:
+		var agl := global_position.y - TerrainMath.get_height(global_position.x, global_position.z)
+		rotor_dust.emitting = (rotor_rpm > 0.35 and agl < 12.0)
 
 	if not is_piloted:
 		return

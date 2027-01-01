@@ -16,6 +16,7 @@ var door_fr: Node3D
 var headlight_l: MeshInstance3D
 var headlight_r: MeshInstance3D
 var headlight_ground: MeshInstance3D
+var dust_particles: CPUParticles3D
 
 var is_driven: bool = false
 var trunk_open: bool = false
@@ -53,6 +54,60 @@ func _ready() -> void:
 	headlight_l = _make_beam_cone(Vector3(-0.70, 0.96, 6.9))
 	headlight_r = _make_beam_cone(Vector3(0.70, 0.96, 6.9))
 	headlight_ground = _make_ground_glow(Vector3(0.0, 0.12, 7.6))
+	_add_contact_shadow()
+	_add_wheel_dust()
+
+func _add_contact_shadow() -> void:
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(3.1, 5.4)
+	mi.mesh = q
+	mi.position = Vector3(0, 0.06, 0)
+	mi.rotation_degrees = Vector3(-90, 0, 0)
+	var grad := Gradient.new()
+	grad.set_color(0, Color(0.0, 0.0, 0.0, 0.48))
+	grad.set_color(1, Color(0.0, 0.0, 0.0, 0.0))
+	var gt := GradientTexture2D.new()
+	gt.gradient = grad
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(0.5, 0.0)
+	gt.width = 48
+	gt.height = 48
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_texture = gt
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+func _add_wheel_dust() -> void:
+	dust_particles = CPUParticles3D.new()
+	dust_particles.position = Vector3(0, 0.25, -2.1)
+	dust_particles.amount = 14
+	dust_particles.lifetime = 0.75
+	dust_particles.emitting = false
+	var sm := SphereMesh.new()
+	sm.radius = 0.35
+	sm.height = 0.55
+	sm.radial_segments = 6
+	sm.rings = 3
+	var pm := StandardMaterial3D.new()
+	pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pm.albedo_color = Color(0.68, 0.58, 0.42, 0.36)
+	sm.material = pm
+	dust_particles.mesh = sm
+	dust_particles.direction = Vector3(0, 0.4, -1)
+	dust_particles.spread = 38.0
+	dust_particles.initial_velocity_min = 1.6
+	dust_particles.initial_velocity_max = 3.4
+	dust_particles.gravity = Vector3(0, 0.8, 0)
+	dust_particles.scale_amount_min = 0.6
+	dust_particles.scale_amount_max = 1.5
+	add_child(dust_particles)
 
 func _make_beam_cone(pos: Vector3) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -165,6 +220,9 @@ func drive_step(delta: float, move_vec: Vector2, boost: bool, handbrake: bool) -
 		door_fl.rotation.y = lerpf(door_fl.rotation.y, target_d, minf(1.0, 8.0 * delta))
 	if door_fr:
 		door_fr.rotation.y = lerpf(door_fr.rotation.y, -target_d, minf(1.0, 8.0 * delta))
+
+	if dust_particles:
+		dust_particles.emitting = (is_driven and linear_velocity.length() > 1.5)
 
 	if not is_driven:
 		engine_force = 0.0

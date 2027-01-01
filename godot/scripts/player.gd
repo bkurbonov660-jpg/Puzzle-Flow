@@ -92,6 +92,32 @@ func _ready() -> void:
 	muzzle_mesh.visible = false
 	weapon_mount.add_child(muzzle_mesh)
 
+	# Grounded contact shadow blob (stays crisp on LOW quality with zero shadow-pass cost!)
+	var cs := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(1.05, 1.05)
+	cs.mesh = q
+	cs.position = Vector3(0, 0.04, 0)
+	cs.rotation_degrees = Vector3(-90, 0, 0)
+	var grad := Gradient.new()
+	grad.set_color(0, Color(0.0, 0.0, 0.0, 0.42))
+	grad.set_color(1, Color(0.0, 0.0, 0.0, 0.0))
+	var gt := GradientTexture2D.new()
+	gt.gradient = grad
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(0.5, 0.0)
+	gt.width = 32
+	gt.height = 32
+	var smat := StandardMaterial3D.new()
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.albedo_texture = gt
+	smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	cs.material_override = smat
+	cs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(cs)
+
 func set_active(is_on: bool) -> void:
 	active = is_on
 	visible = is_on

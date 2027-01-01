@@ -73,51 +73,40 @@ jobs:
 
       - name: Export Native Android APK
         run: |
-          "$HOME/.local/bin/godot4" --headless --path godot --export-debug "Android" "../Ridgefall-v5.0.0-Godot4.apk"
-          ls -lh Ridgefall-v5.0.0-Godot4.apk
+          "$HOME/.local/bin/godot4" --headless --path godot --export-debug "Android" "../Ridgefall-v6.0.0-Godot4.apk"
+          ls -lh Ridgefall-v6.0.0-Godot4.apk
 
       - name: Verify APK alignment, signature & manifest
         run: |
           BUILD_TOOLS=$(ls -d "${ANDROID_HOME}/build-tools/"* | sort -V | tail -n 1)
           echo "Using build-tools: ${BUILD_TOOLS}"
-          "${BUILD_TOOLS}/zipalign" -c -v 4 Ridgefall-v5.0.0-Godot4.apk | tail -n 5
-          "${BUILD_TOOLS}/apksigner" verify --verbose --print-certs Ridgefall-v5.0.0-Godot4.apk
-          "${BUILD_TOOLS}/aapt" dump badging Ridgefall-v5.0.0-Godot4.apk | head -n 10
+          "${BUILD_TOOLS}/zipalign" -c -v 4 Ridgefall-v6.0.0-Godot4.apk | tail -n 5
+          "${BUILD_TOOLS}/apksigner" verify --verbose --print-certs Ridgefall-v6.0.0-Godot4.apk
+          "${BUILD_TOOLS}/aapt" dump badging Ridgefall-v6.0.0-Godot4.apk | head -n 10
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Ridgefall-Godot4-v5.0.0-APK
-          path: Ridgefall-v5.0.0-Godot4.apk
+          name: Ridgefall-Godot4-v6.0.0-APK
+          path: Ridgefall-v6.0.0-Godot4.apk
 
-      - name: Publish GitHub Release v5.0.0
+      - name: Publish GitHub Release v6.0.0
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v5.0.0
-          name: "Ridgefall v5.0.0 — Pinewood Village, NPCs, 3P/1P Camera, Real ADS & 60 FPS Night/Day"
+          tag_name: v6.0.0
+          name: "Ridgefall v6.0.0 — Cinematic Polish (Contact Shadows, Dust, Puddles, Color Grading) & Better FPS"
           body: |
-            ## Ridgefall v5.0.0 — Godot 4.3 (Android APK)
-            Скачай `Ridgefall-v5.0.0-Godot4.apk` и ставь поверх `v4.0.0` (сертификат подписи `debug.keystore` сохранён!).
+            ## Ridgefall v6.0.0 — Godot 4.3 (Android APK)
+            Скачай `Ridgefall-v6.0.0-Godot4.apk` и ставь поверх `v5.0.0` (сертификат подписи `debug.keystore` сохранён!).
 
-            ### Что исправлено и добавлено в v5.0.0:
-            - **Высокий FPS днём и ночью (50–60 FPS на `НИЗ`/`СРЕД`)**:
-              - Переключён `stretch/mode="viewport"` (`1280×720`) и `shadow_atlas=512` (резкое снижение fill-rate на 2400×1080 телефонах).
-              - Убраны тяжёлые `SpotLight3D` и `OmniLight3D` ночью — заменены на **мягкие аддитивные световые конусы фар + радиальный `GradientTexture2D` свет на земле** и **тёплый ореол костра** (0 лишних проходов рендера ночью!).
-              - Тени деревьев/камней (`MultiMesh`) выключены на `НИЗ`/`СРЕД`, на `ВЫС` уменьшена дистанция до `52 м`.
-            - **Деревня Pinewood Village**: штаб/торговый пост (`village_hq.glb`), 2 жилых дома (`village_house.glb`), склад (`village_shed.glb`), колодец (`village_well.glb`), тёплые уличные фонари (`village_lantern.glb`) и заборы (`village_fence.glb`).
-            - **Живые NPC (`npc.gd`)**:
-              - **Командир**: динамические охотничьи контракты (`+$250–$320`).
-              - **Торговец**: покупка трофеев (`+$50` ночью!) и апгрейдов (Патронташ ×1.5, Турбо-SUV +35%, Глушитель).
-              - **Охотник**: указывает направление и дистанцию до ближайшей добычи.
-              - **Патрульный**: обходит деревню по маршруту.
-            - **Настоящая камера `3P` / `1P` и рабочий ADS-прицел**:
-              - Кнопка `3P / 1P` (клавиша `V`) — вид через правое плечо в `3P` и чистый вид из глаз в `1P`.
-              - Прицел (ADS) теперь скрывает модель персонажа и смотрит прямо вперёд (никогда не за затылком!) и автоматически выключается при смене оружия.
-              - Spring-arm raycast защита камеры от проваливания в стены, холмы и вертолёт.
-            - **Атмосфера и хват оружия**:
-              - Поднята и выровнена двуручная стойка с винтовкой (`Arm_R` на рукоятке, `Arm_L` под цевьём).
-              - Объёмные пушистые облака (кластеры сфер вместо плоских коробок) и верхний компас-ориентир (`Деревня`, `H`, `Вышка`).
-              - Убраны парящие деревья на крутых склонах гор.
-          files: Ridgefall-v5.0.0-Godot4.apk
+            ### Что нового в v6.0.0 (по мотивам 12-шагового пайплайна):
+            - **Контактные тени (0 проходов теневой карты!)**: мягкие радиальные тени под игроком, джипом 4×4 и вертолётом UH-60 — техника и боец плотно стоят на земле даже на `НИЗ`.
+            - **Частицы (`CPUParticles3D`)**: дорожная пыль из-под колёс джипа на ходу и вихревая пыль от несущего винта UH-60 на малой высоте.
+            - **Глянцевые лужи на дороге**: 6 луж с отражением неба на грунтовой петле без тяжёлых planar reflections.
+            - **Цветокоррекция (Color Grading)**: встроенный контраст/насыщенность для более кинематографичной картинки днём и ночью.
+            - **Ощущение скорости (Dynamic Speed FOV)**: плавное расширение FOV камеры (`62° → 74°`) на высокой скорости в джипе и вертолёте.
+            - **Мягкие солнечные лучи (God Rays)**: лёгкие полупрозрачные лучи над долиной днём (автоматически скрываются ночью).
+            - **Ещё выше FPS**: `Engine.max_fps = 60`, террейн `80×80 → 64×64` (**−36% треугольников**), меньше кластеров облаков (`16 → 12`).
+          files: Ridgefall-v6.0.0-Godot4.apk
           draft: false
           prerelease: false

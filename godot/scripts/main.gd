@@ -32,6 +32,7 @@ var clouds_mm: MultiMeshInstance3D
 var cloud_mat: StandardMaterial3D
 var campfire_halo: MeshInstance3D
 var campfire_mat: StandardMaterial3D
+var sun_shafts_root: Node3D
 var foliage_mms: Array[MultiMeshInstance3D] = []
 var hud_timer: float = 0.0
 
@@ -65,9 +66,12 @@ const NIGHT_SUN := Color(0.56, 0.72, 1.0)
 const NIGHT_AMB := Color(0.20, 0.26, 0.40)
 
 func _ready() -> void:
+	Engine.max_fps = 60
 	_setup_environment()
 	_build_terrain()
 	_build_water()
+	_build_puddles()
+	_build_sun_shafts()
 	_build_stars()
 	_build_clouds()
 	_place_landmarks_and_colliders()
@@ -155,6 +159,10 @@ func _setup_environment() -> void:
 	env.fog_light_color = DAY_FOG
 	env.fog_density = 0.0028
 	env.glow_enabled = false
+	env.adjustment_enabled = true
+	env.adjustment_brightness = 0.98
+	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 1.14
 	world_env.environment = env
 	add_child(world_env)
 
@@ -206,7 +214,7 @@ func _build_clouds() -> void:
 		Vector3(9.8, -0.8, -1.6),
 		Vector3(3.2, 2.2, 1.8),
 	]
-	var cluster_count := 16
+	var cluster_count := 12
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	var sp := SphereMesh.new()
@@ -243,7 +251,7 @@ func _build_clouds() -> void:
 	add_child(clouds_mm)
 
 func _build_terrain() -> void:
-	var segs := 80
+	var segs := 64
 	var size := TerrainMath.WORLD_SIZE
 	var half := TerrainMath.WORLD_HALF
 	var step := size / float(segs)
@@ -346,6 +354,59 @@ func _build_water() -> void:
 	w.material_override = mat
 	w.position = Vector3(-68, TerrainMath.WATER_LEVEL, 56)
 	add_child(w)
+
+func _build_puddles() -> void:
+	var p_mat := StandardMaterial3D.new()
+	p_mat.albedo_color = Color(0.42, 0.60, 0.78, 0.68)
+	p_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	p_mat.roughness = 0.05
+	p_mat.metallic = 0.72
+	p_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+
+	var spots := [
+		Vector2(-2.0, -22.0),
+		Vector2(0.5, -46.0),
+		Vector2(28.0, 26.0),
+		Vector2(-24.0, 12.0),
+		Vector2(18.0, -18.0),
+		Vector2(-42.0, -24.0),
+	]
+	for s in spots:
+		var sp2: Vector2 = s
+		var mi := MeshInstance3D.new()
+		var dm := CylinderMesh.new()
+		dm.top_radius = 2.6
+		dm.bottom_radius = 2.6
+		dm.height = 0.04
+		dm.radial_segments = 12
+		mi.mesh = dm
+		mi.scale = Vector3(1.3, 1.0, 0.85)
+		mi.position = Vector3(sp2.x, TerrainMath.get_height(sp2.x, sp2.y) + 0.04, sp2.y)
+		mi.material_override = p_mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+
+func _build_sun_shafts() -> void:
+	sun_shafts_root = Node3D.new()
+	var smat := StandardMaterial3D.new()
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	smat.albedo_color = Color(1.0, 0.94, 0.76, 0.035)
+	smat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+
+	for pos in [Vector3(-12, 22, -26), Vector3(8, 24, -18), Vector3(26, 26, -34)]:
+		var beam := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(9.0, 48.0)
+		beam.mesh = q
+		beam.position = pos
+		beam.rotation_degrees = Vector3(-12, -32, -28)
+		beam.material_override = smat
+		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sun_shafts_root.add_child(beam)
+	add_child(sun_shafts_root)
 
 func _place_static_prop(path: String, pos: Vector3, yaw: float, box_size: Vector3, box_offset: Vector3) -> void:
 	var scn: PackedScene = load(path)
@@ -849,6 +910,8 @@ func _apply_daynight_colors(t: float) -> void:
 		stars_mm.visible = (t > 0.35)
 	if campfire_halo:
 		campfire_halo.visible = (t > 0.28)
+	if sun_shafts_root:
+		sun_shafts_root.visible = (t < 0.35)
 	suv.set_headlights(maxf(0.0, (t - 0.25) * 14.0))
 	last_applied_blend = t
 
@@ -1036,7 +1099,9 @@ func _update_proximity_and_hud() -> void:
 	hud.compass_lbl.text = "%s · Деревня %dм · H %dм · Вышка %dм" % [heading, d_vil, d_h, d_tw]
 
 func _update_camera(delta: float) -> void:
-	var target_fov := 26.0 if (mode == "foot" and player.ads_active) else (70.0 if (mode == "foot" and first_person) else 62.0)
+	var veh_spd := suv.get_speed_kmh() if mode == "car" else (heli.get_speed_kmh() if mode == "heli" else 0.0)
+	var speed_fov := clampf(veh_spd / 85.0, 0.0, 1.0) * 12.0
+	var target_fov := 26.0 if (mode == "foot" and player.ads_active) else (70.0 if (mode == "foot" and first_person) else 62.0 + speed_fov)
 	camera.fov = lerpf(camera.fov, target_fov, minf(1.0, 12.0 * delta))
 
 	# TRUE 1st-Person / ADS Scope (at eye height looking forward — NEVER behind the head!)
