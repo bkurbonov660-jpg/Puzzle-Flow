@@ -34,6 +34,19 @@ static func get_height(x: float, z: float) -> float:
 	var peak_noise: float = 1.0 + 0.36 * sin(ang * 5.0 + 0.8) + 0.24 * cos(ang * 9.0 - 0.4)
 	h += rim_s * 54.0 * peak_noise
 
+	# Scenic western ridge and south-east rocky outcrop for richer silhouette & horizon depth
+	var wr_d: float = Vector2((x + 128.0) * 0.72, (z + 24.0) * 1.15).length()
+	if wr_d < 52.0:
+		var wt: float = clampf(1.0 - wr_d / 52.0, 0.0, 1.0)
+		var ws: float = wt * wt * (3.0 - 2.0 * wt)
+		h += ws * 18.0
+
+	var se_d: float = Vector2((x - 98.0) * 0.85, (z - 86.0) * 0.95).length()
+	if se_d < 44.0:
+		var st_t: float = clampf(1.0 - se_d / 44.0, 0.0, 1.0)
+		var ss: float = st_t * st_t * (3.0 - 2.0 * st_t)
+		h += ss * 14.5
+
 	# North-east plateau for watchtower
 	var tower_d: float = sqrt((x - 42.0) * (x - 42.0) + (z + 38.0) * (z + 38.0))
 	if tower_d < 22.0:

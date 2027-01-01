@@ -40,6 +40,12 @@ jobs:
           mv /tmp/templates_extract/templates/* "$GODOT_TEMPLATES_DIR/"
           rm -rf /tmp/templates.tpz /tmp/templates_extract
 
+      - name: Restore persistent Android Debug Keystore
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: ridgefall-android-debug-keystore-v1
+
       - name: Configure Godot Android SDK & Debug Keystore
         run: |
           mkdir -p "$HOME/.config/godot" "$HOME/.android"
@@ -50,6 +56,7 @@ jobs:
               -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
           fi
+          keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | grep -E "SHA256:|Valid from:"
           cat <<EOF > "$HOME/.config/godot/editor_settings-4.tres"
           [gd_resource type="EditorSettings" format=3]
           [resource]
@@ -66,37 +73,41 @@ jobs:
 
       - name: Export Native Android APK
         run: |
-          "$HOME/.local/bin/godot4" --headless --path godot --export-debug "Android" "../Ridgefall-v3.0.0-Godot4.apk"
-          ls -lh Ridgefall-v3.0.0-Godot4.apk
+          "$HOME/.local/bin/godot4" --headless --path godot --export-debug "Android" "../Ridgefall-v4.0.0-Godot4.apk"
+          ls -lh Ridgefall-v4.0.0-Godot4.apk
+
+      - name: Verify APK alignment, signature & manifest
+        run: |
+          BUILD_TOOLS=$(ls -d "${ANDROID_HOME}/build-tools/"* | sort -V | tail -n 1)
+          echo "Using build-tools: ${BUILD_TOOLS}"
+          "${BUILD_TOOLS}/zipalign" -c -v 4 Ridgefall-v4.0.0-Godot4.apk | tail -n 5
+          "${BUILD_TOOLS}/apksigner" verify --verbose --print-certs Ridgefall-v4.0.0-Godot4.apk
+          "${BUILD_TOOLS}/aapt" dump badging Ridgefall-v4.0.0-Godot4.apk | head -n 10
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Ridgefall-Godot4-v3.0.0-APK
-          path: Ridgefall-v3.0.0-Godot4.apk
+          name: Ridgefall-Godot4-v4.0.0-APK
+          path: Ridgefall-v4.0.0-Godot4.apk
 
-      - name: Publish GitHub Release v3.0.0
+      - name: Publish GitHub Release v4.0.0
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.0.0
-          name: "Ridgefall v3.0.0 — 60 FPS, Arsenal, Trunk, Trophies & QA Verified"
+          tag_name: v4.0.0
+          name: "Ridgefall v4.0.0 — New Tactical SUV v3, Cabin v3, Base Props & Fixed Signing"
           body: |
-            ## Ridgefall v3.0.0 — Godot 4.3 (Android APK)
-            Скачай `Ridgefall-v3.0.0-Godot4.apk` и играй!
+            ## Ridgefall v4.0.0 — Godot 4.3 (Android APK)
+            Скачай `Ridgefall-v4.0.0-Godot4.apk`.
 
-            ### Главные исправления (Этап 1):
-            - **FPS-апгрейд (с 9–19 до цели 50–60 FPS)**: `MultiMeshInstance3D` (600+ → ~15 draw calls), 1-split `SHADOW_ORTHOGONAL` тени (ВЫКЛ на `НИЗ`), `AMBIENT_SOURCE_COLOR`, убран triplanar с техники, скрыты фары днём, `scaling_3d_scale` (`0.68 / 0.82 / 1.0`).
-            - **Свет днём**: убран пересвет в белый (`exposure = 0.78`, `sun = 0.92`, `ambient = 0.30`).
-            - **Ночь и край карты**: расширен мир `520 × 520` м с высокими горами, градиент неба, `320` звёзд (`MultiMesh`), туман под цвет горизонта.
-            - **Площадка `H`**: строго горизонтальная (`y = 0.0`, `normal = (0,1,0)`), вертолёт UH-60 стоит ровно по центру.
-            - **Хват оружия**: `WeaponMount` сбоку у плеча — винтовка аккуратно в руках, не проходит сквозь голову.
-            - **UI**: 12 векторных SVG-иконок, круглый джойстик, полный текст `День` / `Ночь`, полоски `HP` / `Stamina` и патроны.
+            > **ВАЖНО:** Если ранее была установлена старая версия (`v2.0.0` или `v3.0.0`), **удали её один раз** перед установкой `v4.0.0` — раньше каждый CI-ран создавал новый временный сертификат подписи. Начиная с `v4.0.0`, `debug.keystore` кэшируется и все следующие обновления будут ставиться поверх без ошибок!
 
-            ### Новые фичи (Этап 2):
-            - **Интерактивный багажник джипа** (`Trunk_Door`) + двери (`Door_FL`/`Door_FR`): оружейная стойка, ящик с патронами, аптечка и погрузка трофеев.
-            - **Арсенал (1–3)**: Охотничья винтовка с ADS-оптикой, Дробовик (6 дробин), Пистолет, счётчик патронов и перезарядка (`R`).
-            - **Дверь хижины** (`Cabin_Door`) с интерьером и сдачей трофеев за `$`.
-            - **Охота**: атакующие кабаны при ранении/приближении, подбор туши `[E]`.
-          files: Ridgefall-v3.0.0-Godot4.apk
+            ### Что нового в v4.0.0:
+            - **Починена подпись APK в CI**: стабильный `debug.keystore` через `actions/cache@v4` + автопроверки `zipalign -c 4`, `apksigner verify`, `aapt dump badging`.
+            - **Новый тактический джип 4×4 с нуля (`car_suv.glb` v3)**: гранёный капот с воздухозаборниками и защёлками, решётка радиатора, фары halo, силовой бампер с лебёдкой и шаклами, шноркель, багажник на крыше с LED-балкой, канистрами и кейсом, лестница, запаска, 4 грязевых колеса с бедлоками и тормозами, открывающиеся двери и багажник со стойкой оружия, патронами и аптечкой.
+            - **Хижина рейнджера v3**: закрытые треугольные фронтоны (`Gable_Front` / `Gable_Back`), перила веранды, ступенька, поленница и тёплые окна с раскладкой.
+            - **Новые пропсы базы**: костёр (`campfire.glb`) с каменным кольцом, тлеющими углями и скамейками у хижины + ящики снабжения и бочки (`supply_crates.glb`) у площадки `H`.
+            - **Мир и рельеф**: выразительный скальный хребет за озером и юго-восточный гребень, плывущие облака (`MultiMeshInstance3D`, 1 draw call), углублённая посадка деревьев на склонах.
+            - **Дополнительные FPS-оптимизации**: ETC2/ASTC + мипмапы для `ground_albedo.png`, предзапечённые WAV-звуки в `audio_synth.gd`, кэшированные `StyleBoxFlat` прицела в `hud.gd`, обновление текстового HUD с частотой `10 Hz`.
+          files: Ridgefall-v4.0.0-Godot4.apk
           draft: false
           prerelease: false

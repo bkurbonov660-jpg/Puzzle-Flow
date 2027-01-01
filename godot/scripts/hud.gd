@@ -51,6 +51,9 @@ var crosshair: Panel
 var scope_overlay: ColorRect
 var hit_timer: float = 0.0
 
+var crosshair_style_normal: StyleBoxFlat
+var crosshair_style_hit: StyleBoxFlat
+
 var tex_sun: Texture2D
 var tex_moon: Texture2D
 var tex_snd_on: Texture2D
@@ -61,6 +64,8 @@ func _ready() -> void:
 	tex_moon = load("res://icons/moon.svg")
 	tex_snd_on = load("res://icons/sound_on.svg")
 	tex_snd_off = load("res://icons/sound_off.svg")
+	crosshair_style_normal = _make_style(Color(1, 0.9, 0.55, 0.12), 9, Color(1, 0.92, 0.62, 0.85), 2)
+	crosshair_style_hit = _make_style(Color(1, 0.2, 0.2, 0.25), 9, Color(1, 0.22, 0.22, 1), 2)
 	_build_ui()
 
 func _make_style(bg: Color, radius: int = 12, border: Color = Color(1, 1, 1, 0.22), bw: int = 1) -> StyleBoxFlat:
@@ -164,7 +169,7 @@ func _build_ui() -> void:
 	crosshair.set_anchors_preset(Control.PRESET_CENTER)
 	crosshair.size = Vector2(18, 18)
 	crosshair.position = Vector2(-9, -9)
-	crosshair.add_theme_stylebox_override("panel", _make_style(Color(1, 0.9, 0.55, 0.12), 9, Color(1, 0.92, 0.62, 0.85), 2))
+	crosshair.add_theme_stylebox_override("panel", crosshair_style_normal)
 	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(crosshair)
 
@@ -352,7 +357,7 @@ func _process(delta: float) -> void:
 	if hit_timer > 0.0:
 		hit_timer -= delta
 		if hit_timer <= 0.0:
-			crosshair.add_theme_stylebox_override("panel", _make_style(Color(1, 0.9, 0.55, 0.12), 9, Color(1, 0.92, 0.62, 0.85), 2))
+			crosshair.add_theme_stylebox_override("panel", crosshair_style_normal)
 
 func show_toast(msg: String) -> void:
 	toast_lbl.text = msg
@@ -360,7 +365,7 @@ func show_toast(msg: String) -> void:
 	toast_timer = 2.4
 
 func flash_hit() -> void:
-	crosshair.add_theme_stylebox_override("panel", _make_style(Color(1, 0.2, 0.2, 0.25), 9, Color(1, 0.22, 0.22, 1), 2))
+	crosshair.add_theme_stylebox_override("panel", crosshair_style_hit)
 	hit_timer = 0.18
 
 func consume_look() -> Vector2:

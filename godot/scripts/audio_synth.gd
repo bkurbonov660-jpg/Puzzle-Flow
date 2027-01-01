@@ -10,6 +10,11 @@ var motor_playback: AudioStreamGeneratorPlayback
 var motor_phase: float = 0.0
 var rotor_phase: float = 0.0
 
+var wav_gunshot: AudioStreamWAV
+var wav_hit: AudioStreamWAV
+var wav_step: AudioStreamWAV
+var wav_latch: AudioStreamWAV
+
 func _ready() -> void:
 	sfx_player = AudioStreamPlayer.new()
 	add_child(sfx_player)
@@ -23,6 +28,24 @@ func _ready() -> void:
 	add_child(motor_player)
 	motor_player.play()
 	motor_playback = motor_player.get_stream_playback() as AudioStreamGeneratorPlayback
+
+	wav_gunshot = _bake_wav(_make_pcm(0.32, func(t: float, _d: float) -> float:
+		var env := exp(-t * 14.0)
+		var crack := (randf() * 2.0 - 1.0) * exp(-t * 24.0) * 0.9
+		var thump := sin(t * TAU * (140.0 * exp(-t * 9.0))) * env * 0.65
+		return crack + thump
+	))
+	wav_hit = _bake_wav(_make_pcm(0.16, func(t: float, _d: float) -> float:
+		var freq := 1046.0 if t < 0.07 else 1568.0
+		var env := exp(-fmod(t, 0.08) * 32.0)
+		return sin(t * TAU * freq) * env * 0.5
+	))
+	wav_step = _bake_wav(_make_pcm(0.08, func(t: float, _d: float) -> float:
+		return (randf() * 2.0 - 1.0) * exp(-t * 38.0) * 0.45
+	))
+	wav_latch = _bake_wav(_make_pcm(0.09, func(t: float, _d: float) -> float:
+		return sin(t * TAU * 420.0) * exp(-t * 50.0) * 0.55 + (randf() * 2.0 - 1.0) * exp(-t * 80.0) * 0.3
+	))
 
 func toggle_mute() -> bool:
 	muted = not muted
@@ -56,14 +79,17 @@ func update_motor(mode: String, speed_kmh: float, rotor_rpm: float) -> void:
 			s += sin(motor_phase * TAU) * 0.06 * rotor_rpm
 		motor_playback.push_frame(Vector2(s, s))
 
-func _play_pcm(samples: PackedByteArray, vol_db: float = -6.0) -> void:
-	if muted:
-		return
+func _bake_wav(samples: PackedByteArray) -> AudioStreamWAV:
 	var wav := AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
 	wav.mix_rate = int(sample_rate)
 	wav.stereo = false
 	wav.data = samples
+	return wav
+
+func _play_wav(wav: AudioStreamWAV, vol_db: float = -6.0) -> void:
+	if muted or not wav:
+		return
 	var p := AudioStreamPlayer.new()
 	p.stream = wav
 	p.volume_db = vol_db
@@ -83,31 +109,13 @@ func _make_pcm(duration: float, fn: Callable) -> PackedByteArray:
 	return data
 
 func play_gunshot() -> void:
-	var pcm := _make_pcm(0.32, func(t: float, _d: float) -> float:
-		var env := exp(-t * 14.0)
-		var crack := (randf() * 2.0 - 1.0) * exp(-t * 24.0) * 0.9
-		var thump := sin(t * TAU * (140.0 * exp(-t * 9.0))) * env * 0.65
-		return crack + thump
-	)
-	_play_pcm(pcm, -3.0)
+	_play_wav(wav_gunshot, -3.0)
 
 func play_hit_confirm() -> void:
-	var pcm := _make_pcm(0.16, func(t: float, _d: float) -> float:
-		var freq := 1046.0 if t < 0.07 else 1568.0
-		var env := exp(-fmod(t, 0.08) * 32.0)
-		return sin(t * TAU * freq) * env * 0.5
-	)
-	_play_pcm(pcm, -6.0)
+	_play_wav(wav_hit, -6.0)
 
 func play_footstep(sprinting: bool) -> void:
-	var vol := -14.0 if sprinting else -19.0
-	var pcm := _make_pcm(0.08, func(t: float, _d: float) -> float:
-		return (randf() * 2.0 - 1.0) * exp(-t * 38.0) * 0.45
-	)
-	_play_pcm(pcm, vol)
+	_play_wav(wav_step, -14.0 if sprinting else -19.0)
 
 func play_latch() -> void:
-	var pcm := _make_pcm(0.09, func(t: float, _d: float) -> float:
-		return sin(t * TAU * 420.0) * exp(-t * 50.0) * 0.55 + (randf() * 2.0 - 1.0) * exp(-t * 80.0) * 0.3
-	)
-	_play_pcm(pcm, -8.0)
+	_play_wav(wav_latch, -8.0)

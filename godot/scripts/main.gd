@@ -18,6 +18,9 @@ var sun: DirectionalLight3D
 var world_env: WorldEnvironment
 var sky_mat: ProceduralSkyMaterial
 var stars_mm: MultiMeshInstance3D
+var clouds_mm: MultiMeshInstance3D
+var campfire_light: OmniLight3D
+var hud_timer: float = 0.0
 
 var cabin_root: Node3D
 var cabin_door: Node3D
@@ -48,6 +51,7 @@ func _ready() -> void:
 	_build_terrain()
 	_build_water()
 	_build_stars()
+	_build_clouds()
 	_place_landmarks_and_colliders()
 	_scatter_forest_multimesh()
 
@@ -102,7 +106,7 @@ func _ready() -> void:
 	_apply_quality(1)
 	_apply_daynight_colors(0.0)
 	_update_weapon_hud()
-	hud.show_toast("Ridgefall 3.0 · Godot 4.3 · Арсенал, Багажник, Трофеи!")
+	hud.show_toast("Ridgefall 4.0 · Новый джип 4×4, Костёр, Рельеф!")
 
 func _setup_environment() -> void:
 	world_env = WorldEnvironment.new()
@@ -168,6 +172,33 @@ func _build_stars() -> void:
 	stars_mm.material_override = sm
 	stars_mm.visible = false
 	add_child(stars_mm)
+
+func _build_clouds() -> void:
+	var count := 22
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	var bm := BoxMesh.new()
+	bm.size = Vector3(24.0, 4.2, 13.0)
+	mm.mesh = bm
+	mm.instance_count = count
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7711
+	for i in range(count):
+		var pos := Vector3(rng.randf_range(-210.0, 210.0), rng.randf_range(68.0, 96.0), rng.randf_range(-210.0, 210.0))
+		var sc := Vector3(rng.randf_range(0.85, 2.1), rng.randf_range(0.7, 1.35), rng.randf_range(0.8, 1.9))
+		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(sc)
+		mm.set_instance_transform(i, Transform3D(b, pos))
+
+	clouds_mm = MultiMeshInstance3D.new()
+	clouds_mm.multimesh = mm
+	clouds_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var cm := StandardMaterial3D.new()
+	cm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	cm.albedo_color = Color(0.95, 0.96, 0.99, 0.80)
+	cm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	clouds_mm.material_override = cm
+	add_child(clouds_mm)
 
 func _build_terrain() -> void:
 	var segs := 80
@@ -329,6 +360,43 @@ func _place_landmarks_and_colliders() -> void:
 		cs.position = Vector3(0, 0.225, 0)
 		sb.add_child(cs)
 		add_child(sb)
+
+	# Campfire with stone ring & log benches beside ranger cabin porch
+	var fire_scn: PackedScene = load("res://models/campfire.glb")
+	if fire_scn:
+		var fsb := StaticBody3D.new()
+		fsb.position = Vector3(4.2, 0.0, -7.8)
+		fsb.add_child(fire_scn.instantiate())
+		var fcs := CollisionShape3D.new()
+		var fcyl := CylinderShape3D.new()
+		fcyl.radius = 0.85
+		fcyl.height = 0.55
+		fcs.shape = fcyl
+		fcs.position = Vector3(0, 0.275, 0)
+		fsb.add_child(fcs)
+		campfire_light = OmniLight3D.new()
+		campfire_light.light_color = Color(1.0, 0.52, 0.16)
+		campfire_light.light_energy = 1.6
+		campfire_light.omni_range = 10.5
+		campfire_light.position = Vector3(0, 0.72, 0)
+		campfire_light.shadow_enabled = false
+		fsb.add_child(campfire_light)
+		add_child(fsb)
+
+	# Supply crates & red fuel barrels beside helipad H
+	var crates_scn: PackedScene = load("res://models/supply_crates.glb")
+	if crates_scn:
+		var csb := StaticBody3D.new()
+		csb.position = Vector3(TerrainMath.HELIPAD_POS.x - 6.8, 0.0, TerrainMath.HELIPAD_POS.y - 4.8)
+		csb.rotation.y = 0.35
+		csb.add_child(crates_scn.instantiate())
+		var ccs := CollisionShape3D.new()
+		var cbs := BoxShape3D.new()
+		cbs.size = Vector3(2.4, 1.35, 1.8)
+		ccs.shape = cbs
+		ccs.position = Vector3(0, 0.675, 0)
+		csb.add_child(ccs)
+		add_child(csb)
 
 func _build_multimesh_batch(scene_path: String, xforms: Array[Transform3D]) -> void:
 	if xforms.is_empty():
@@ -652,7 +720,16 @@ func _physics_process(delta: float) -> void:
 	if absf(night_blend - last_applied_blend) > 0.002:
 		_apply_daynight_colors(night_blend)
 
-	_update_proximity_and_hud()
+	# Gentle cloud drift (1 draw call MultiMesh) and subtle campfire flicker
+	if clouds_mm:
+		clouds_mm.position.x = fmod(clouds_mm.position.x + delta * 1.4, 240.0)
+	if campfire_light:
+		campfire_light.light_energy = 1.45 + sin(Time.get_ticks_msec() * 0.009) * 0.25 + cos(Time.get_ticks_msec() * 0.017) * 0.12
+
+	hud_timer += delta
+	if hud_timer >= 0.1:
+		hud_timer = 0.0
+		_update_proximity_and_hud()
 	_update_camera(delta)
 
 	var spd: float = suv.get_speed_kmh() if mode == "car" else (heli.get_speed_kmh() if mode == "heli" else player.velocity.length() * 3.6)
