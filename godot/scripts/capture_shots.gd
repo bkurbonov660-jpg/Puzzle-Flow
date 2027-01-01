@@ -16,44 +16,55 @@ func _process(_delta: float) -> bool:
 
 	step += 1
 	if step == 4:
-		_capture("shot_day.png")
-		main_node.set_physics_process(false)
 		main_node.hud.toast_lbl.visible = false
-	elif step == 7:
-		# Close-up of Character holding Rifle cleanly
+		main_node.set_physics_process(false)
+		_capture("v5_day_spawn.png")
+	elif step == 6:
+		# Pinewood Village overview (HQ, houses, well, lanterns, NPCs)
+		main_node.camera.global_position = Vector3(2.0, 9.5, -18.5)
+		main_node.camera.look_at(Vector3(0.0, 1.6, -36.0), Vector3.UP)
+	elif step == 9:
+		_capture("v5_village_npcs.png")
+	elif step == 11:
+		# Close-up 3P tactical rifle shoulder stance
 		var p: Node3D = main_node.player
-		main_node.camera.global_position = p.global_position + Vector3(-1.85, 1.55, 2.55)
-		main_node.camera.look_at(p.global_position + Vector3(-0.1, 1.25, 0.15), Vector3.UP)
-		_capture("shot_character_rifle.png")
-	elif step == 10:
-		# UH-60 Helicopter dead-center on flat dead-level Helipad H
-		var h: Node3D = main_node.heli
-		main_node.camera.global_position = h.global_position + Vector3(8.5, 4.2, -9.2)
-		main_node.camera.look_at(h.global_position + Vector3(0.0, 1.4, 0.0), Vector3.UP)
-		_capture("shot_helipad_uh60.png")
-	elif step == 13:
-		# Open SUV Trunk showing interior weapon rack, ammo & medkit
-		if main_node.suv.trunk_door:
-			main_node.suv.trunk_door.rotation.x = deg_to_rad(82.0)
-		var behind: Vector3 = main_node.suv.global_position - main_node.suv.global_transform.basis.z * 5.0
-		main_node.camera.global_position = behind + Vector3(1.5, 2.3, 0.0)
-		main_node.camera.look_at(main_node.suv.global_position + Vector3(0.0, 1.25, 0.0), Vector3.UP)
-		_capture("shot_suv_trunk.png")
+		main_node.camera.global_position = p.global_position + Vector3(-1.35, 1.62, 2.35)
+		main_node.camera.look_at(p.global_position + Vector3(-0.10, 1.28, 0.15), Vector3.UP)
+	elif step == 14:
+		_capture("v5_weapon_3p.png")
 	elif step == 16:
-		# In-flight elevated view at ALT 78m verifying fog hides world edge
-		main_node.camera.global_position = Vector3(14.5, 78.0, 38.0)
-		main_node.camera.look_at(Vector3(0.0, 12.0, -40.0), Vector3.UP)
-		_capture("shot_flight.png")
+		# True 1P ADS scope view (eye level, NO head blocking!)
+		main_node.player.ads_active = true
+		main_node.player.set_first_person_view(true)
+		main_node.hud.set_scope_ui(true)
+		main_node.camera.fov = 26.0
+		var eye: Vector3 = main_node.player.global_position + Vector3(0, 1.56, 0)
+		main_node.camera.global_position = eye
+		main_node.camera.look_at(eye + Vector3(0, 0, -35.0), Vector3.UP)
 	elif step == 19:
-		# Night mode with stars, seamless indigo horizon fog, and SUV headlights
+		_capture("v5_ads_1p.png")
+	elif step == 21:
+		# Reset ADS & verify UH-60 chase view (NO terrain clipping!)
+		main_node.player.ads_active = false
+		main_node.player.set_first_person_view(false)
+		main_node.hud.set_scope_ui(false)
+		main_node.camera.fov = 62.0
+		var h: Node3D = main_node.heli
+		main_node.camera.global_position = h.global_position + Vector3(9.0, 4.6, -11.5)
+		main_node.camera.look_at(h.global_position + Vector3(0.0, 1.6, 0.0), Vector3.UP)
+	elif step == 24:
+		_capture("v5_heli_chase.png")
+	elif step == 26:
+		# Night mode with additive volumetric SUV beams, campfire halo, village lanterns & stars
 		main_node._apply_daynight_colors(1.0)
 		main_node.is_night = true
 		main_node.hud.set_daynight_ui(true)
-		main_node.camera.global_position = Vector3(-16.0, 5.2, 16.0)
-		main_node.camera.look_at(Vector3(-4.0, 1.6, -2.0), Vector3.UP)
-		_capture("shot_night.png")
-	elif step == 22:
-		print("ALL 6 SCREENSHOTS SAVED!")
+		main_node.camera.global_position = Vector3(-16.5, 4.8, 17.5)
+		main_node.camera.look_at(Vector3(-2.0, 1.5, -14.0), Vector3.UP)
+	elif step == 29:
+		_capture("v5_night_beams.png")
+	elif step == 31:
+		print("ALL 6 V5 SCREENSHOTS SAVED!")
 		quit()
 		return true
 	return false

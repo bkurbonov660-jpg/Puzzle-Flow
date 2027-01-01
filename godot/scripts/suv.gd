@@ -13,14 +13,16 @@ var wheel_rr: VehicleWheel3D
 var trunk_door: Node3D
 var door_fl: Node3D
 var door_fr: Node3D
-var headlight_l: SpotLight3D
-var headlight_r: SpotLight3D
+var headlight_l: MeshInstance3D
+var headlight_r: MeshInstance3D
+var headlight_ground: MeshInstance3D
 
 var is_driven: bool = false
 var trunk_open: bool = false
 var trunk_angle: float = 0.0
 var door_open_timer: float = 0.0
 var stored_trophies: Array[String] = []
+var engine_boost_mult: float = 1.0
 
 func _ready() -> void:
 	mass = 1650.0
@@ -48,20 +50,61 @@ func _ready() -> void:
 		wheel_rl = _create_wheel("Wheel_RL", body, Vector3(-1.06, 0.50, -1.38), false)
 		wheel_rr = _create_wheel("Wheel_RR", body, Vector3(1.06, 0.50, -1.38), false)
 
-	headlight_l = _make_headlight(Vector3(-0.70, 1.05, 2.25))
-	headlight_r = _make_headlight(Vector3(0.70, 1.05, 2.25))
+	headlight_l = _make_beam_cone(Vector3(-0.70, 0.96, 6.9))
+	headlight_r = _make_beam_cone(Vector3(0.70, 0.96, 6.9))
+	headlight_ground = _make_ground_glow(Vector3(0.0, 0.12, 7.6))
 
-func _make_headlight(pos: Vector3) -> SpotLight3D:
-	var s := SpotLight3D.new()
-	s.position = pos
-	s.rotation_degrees = Vector3(-8, 180, 0)
-	s.light_color = Color(1.0, 0.94, 0.78)
-	s.light_energy = 0.0
-	s.spot_range = 42.0
-	s.spot_angle = 32.0
-	s.visible = false # ZERO daytime GPU cost!
-	add_child(s)
-	return s
+func _make_beam_cone(pos: Vector3) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.14
+	cyl.bottom_radius = 1.95
+	cyl.height = 9.5
+	cyl.radial_segments = 10
+	mi.mesh = cyl
+	mi.position = pos
+	mi.rotation_degrees = Vector3(-96, 0, 0)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_color = Color(1.0, 0.88, 0.54, 0.065)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visible = false
+	add_child(mi)
+	return mi
+
+func _make_ground_glow(pos: Vector3) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(5.4, 11.0)
+	mi.mesh = q
+	mi.position = pos
+	mi.rotation_degrees = Vector3(-90, 0, 0)
+	var grad := Gradient.new()
+	grad.set_color(0, Color(1.0, 0.88, 0.54, 0.24))
+	grad.set_color(1, Color(1.0, 0.88, 0.54, 0.0))
+	var gt := GradientTexture2D.new()
+	gt.gradient = grad
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(0.5, 0.0)
+	gt.width = 64
+	gt.height = 64
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_texture = gt
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visible = false
+	add_child(mi)
+	return mi
 
 func _create_wheel(wheel_name: String, body_root: Node3D, fallback_pos: Vector3, is_front: bool) -> VehicleWheel3D:
 	var w := VehicleWheel3D.new()
@@ -103,12 +146,9 @@ func get_trunk_world_pos() -> Vector3:
 
 func set_headlights(intensity: float) -> void:
 	var on := intensity > 0.1
-	if headlight_l:
-		headlight_l.visible = on
-		headlight_l.light_energy = intensity
-	if headlight_r:
-		headlight_r.visible = on
-		headlight_r.light_energy = intensity
+	if headlight_l: headlight_l.visible = on
+	if headlight_r: headlight_r.visible = on
+	if headlight_ground: headlight_ground.visible = on
 
 func drive_step(delta: float, move_vec: Vector2, boost: bool, handbrake: bool) -> void:
 	# Animate hinged Trunk_Door opening upward (~80 deg)
@@ -138,7 +178,7 @@ func drive_step(delta: float, move_vec: Vector2, boost: bool, handbrake: bool) -
 		engine_force = 0.0
 		brake = MAX_BRAKE_FORCE
 	else:
-		var max_f := BOOST_ENGINE_FORCE if boost else MAX_ENGINE_FORCE
+		var max_f := (BOOST_ENGINE_FORCE if boost else MAX_ENGINE_FORCE) * engine_boost_mult
 		if absf(move_vec.y) > 0.04:
 			engine_force = move_vec.y * max_f
 			brake = 0.0

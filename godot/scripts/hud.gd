@@ -9,6 +9,7 @@ signal interact_pressed
 signal daynight_pressed
 signal mute_pressed
 signal quality_pressed
+signal cam_mode_pressed
 
 var joy_vec: Vector2 = Vector2.ZERO
 var look_delta: Vector2 = Vector2.ZERO
@@ -28,6 +29,7 @@ var fps_lbl: Label
 var score_lbl: Label
 var ammo_lbl: Label
 var weapon_lbl: Label
+var compass_lbl: Label
 var hp_bar: ProgressBar
 var stam_bar: ProgressBar
 var speed_lbl: Label
@@ -45,6 +47,7 @@ var btn_sprint: Button
 var btn_daynight: Button
 var btn_mute: Button
 var btn_quality: Button
+var btn_cam_mode: Button
 var toast_lbl: Label
 var toast_timer: float = 0.0
 var crosshair: Panel
@@ -144,9 +147,24 @@ func _build_ui() -> void:
 	btn_mute.pressed.connect(func(): mute_pressed.emit())
 	btn_quality = _small_btn("СРЕД", null, 72)
 	btn_quality.pressed.connect(func(): quality_pressed.emit())
+	btn_cam_mode = _small_btn("3P", null, 52)
+	btn_cam_mode.pressed.connect(func(): cam_mode_pressed.emit())
 	toggles.add_child(btn_daynight)
 	toggles.add_child(btn_mute)
 	toggles.add_child(btn_quality)
+	toggles.add_child(btn_cam_mode)
+
+	# Top-center compact compass & landmark bar
+	compass_lbl = Label.new()
+	compass_lbl.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	compass_lbl.position = Vector2(-190, 10)
+	compass_lbl.custom_minimum_size = Vector2(380, 28)
+	compass_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	compass_lbl.add_theme_font_size_override("font_size", 13)
+	compass_lbl.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0))
+	compass_lbl.add_theme_stylebox_override("normal", _make_style(Color(0.05, 0.09, 0.14, 0.68), 14, Color(1, 1, 1, 0.16), 1))
+	compass_lbl.text = "С · Деревня 32м · H 18м · Вышка 56м"
+	add_child(compass_lbl)
 
 	# Top-right telemetry & weapon ammo
 	var tr := VBoxContainer.new()
@@ -173,13 +191,13 @@ func _build_ui() -> void:
 	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(crosshair)
 
-	# Toast message (top center)
+	# Toast message (below compass bar)
 	toast_lbl = Label.new()
 	toast_lbl.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	toast_lbl.position = Vector2(-210, 14)
-	toast_lbl.custom_minimum_size = Vector2(420, 34)
+	toast_lbl.position = Vector2(-215, 48)
+	toast_lbl.custom_minimum_size = Vector2(430, 32)
 	toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	toast_lbl.add_theme_font_size_override("font_size", 15)
+	toast_lbl.add_theme_font_size_override("font_size", 14)
 	toast_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.54))
 	toast_lbl.add_theme_stylebox_override("normal", _make_style(Color(0.06, 0.09, 0.14, 0.84), 16))
 	toast_lbl.visible = false

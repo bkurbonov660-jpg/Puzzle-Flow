@@ -36,9 +36,13 @@ var hp: float = 100.0
 var stamina: float = 100.0
 var carrying_trophy: String = "" # "" | "deer" | "boar"
 
+var ammo_reserve_mult: float = 1.0
+var stealth_upgrade: bool = false
+
 signal shot_fired(hit_animal: Node3D, hit_pos: Vector3, is_kill: bool, weapon_idx: int)
 signal footstep_triggered(sprinting: bool)
 signal status_changed(msg: String)
+signal ads_changed(is_active: bool)
 
 func _ready() -> void:
 	floor_max_angle = deg_to_rad(48.0)
@@ -61,10 +65,10 @@ func _ready() -> void:
 		leg_l = model_root.find_child("Leg_L", true, false)
 		leg_r = model_root.find_child("Leg_R", true, false)
 
-	# Dedicated hip/shoulder mount on the character's right side (NEVER clips through head!)
+	# Raised shoulder-pocket WeaponMount aligned cleanly with hands & cheek
 	weapon_mount = Node3D.new()
 	weapon_mount.name = "WeaponMount"
-	weapon_mount.position = Vector3(-0.26, 1.18, 0.34)
+	weapon_mount.position = Vector3(-0.18, 1.29, 0.36)
 	add_child(weapon_mount)
 
 	for i in range(weapons.size()):
@@ -93,16 +97,24 @@ func set_active(is_on: bool) -> void:
 	visible = is_on
 	if weapon_mount:
 		weapon_mount.visible = is_on
-	if not is_on:
+	if not is_on and ads_active:
 		ads_active = false
+		ads_changed.emit(false)
 	set_physics_process(is_on)
+
+func set_first_person_view(is_fp: bool) -> void:
+	if model_root:
+		model_root.visible = not is_fp
+	if weapon_mount:
+		weapon_mount.visible = active
 
 func select_weapon(idx: int) -> void:
 	current_weapon = clampi(idx, 0, weapons.size() - 1)
 	for i in range(weapon_nodes.size()):
 		weapon_nodes[i].visible = (i == current_weapon)
-	if current_weapon != 0:
+	if current_weapon != 0 and ads_active:
 		ads_active = false
+		ads_changed.emit(false)
 	reload_timer = 0.0
 	muzzle_mesh.position = Vector3(0, 0.06, 0.80 if current_weapon < 2 else 0.24)
 	status_changed.emit(weapons[current_weapon]["name"])
@@ -120,9 +132,9 @@ func start_reload() -> void:
 func refill_ammo_and_heal() -> void:
 	hp = 100.0
 	stamina = 100.0
-	weapons[0]["reserve"] = 25
-	weapons[1]["reserve"] = 30
-	weapons[2]["reserve"] = 60
+	weapons[0]["reserve"] = int(25 * ammo_reserve_mult)
+	weapons[1]["reserve"] = int(30 * ammo_reserve_mult)
+	weapons[2]["reserve"] = int(60 * ammo_reserve_mult)
 	status_changed.emit("Патроны и аптечка пополнены!")
 
 func take_damage(amount: float) -> void:
@@ -180,30 +192,32 @@ func step_move(delta: float, move_vec: Vector2, cam_yaw: float, sprint_want: boo
 	velocity.z = lerpf(velocity.z, dir.z * target_spd if moving else 0.0, minf(1.0, 12.0 * delta))
 	move_and_slide()
 
-	# Clean articulated arm pose holding weapon cleanly at hip/shoulder height
+	# Anatomical 2-hand tactical rifle hold: right arm on pistol grip, left arm across chest under forend
 	if moving and is_on_floor():
 		walk_phase += delta * (13.0 if sprinting else 8.5)
 		var swing := sin(walk_phase) * (0.72 if sprinting else 0.45)
 		if leg_l: leg_l.rotation.x = swing
 		if leg_r: leg_r.rotation.x = -swing
 		if arm_l:
-			arm_l.rotation.x = -0.58 - swing * 0.10
-			arm_l.rotation.z = 0.26
+			arm_l.rotation.x = -1.16 - swing * 0.08
+			arm_l.rotation.z = -0.46
 		if arm_r:
-			arm_r.rotation.x = -1.08 + recoil * 0.22
+			arm_r.rotation.x = -1.24 + recoil * 0.22
+			arm_r.rotation.z = 0.08
 	else:
 		if leg_l: leg_l.rotation.x = lerpf(leg_l.rotation.x, 0.0, minf(1.0, 10.0 * delta))
 		if leg_r: leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.0, minf(1.0, 10.0 * delta))
 		if arm_l:
-			arm_l.rotation.x = lerpf(arm_l.rotation.x, -0.54, minf(1.0, 10.0 * delta))
-			arm_l.rotation.z = lerpf(arm_l.rotation.z, 0.28, minf(1.0, 10.0 * delta))
+			arm_l.rotation.x = lerpf(arm_l.rotation.x, -1.18, minf(1.0, 10.0 * delta))
+			arm_l.rotation.z = lerpf(arm_l.rotation.z, -0.48, minf(1.0, 10.0 * delta))
 		if arm_r:
-			arm_r.rotation.x = lerpf(arm_r.rotation.x, -1.08 + recoil * 0.24, minf(1.0, 14.0 * delta))
+			arm_r.rotation.x = lerpf(arm_r.rotation.x, -1.26 + recoil * 0.24, minf(1.0, 14.0 * delta))
+			arm_r.rotation.z = lerpf(arm_r.rotation.z, 0.08, minf(1.0, 14.0 * delta))
 
-	# Smooth recoil kick on WeaponMount
+	# Smooth recoil kick on shoulder-mounted WeaponMount
 	recoil = maxf(0.0, recoil - delta * 6.5)
-	weapon_mount.position = Vector3(-0.26, 1.16 + recoil * 0.02, 0.34 - recoil * 0.12)
-	weapon_mount.rotation.x = -recoil * 0.18
+	weapon_mount.position = Vector3(-0.18, 1.29 + recoil * 0.02, 0.36 - recoil * 0.11)
+	weapon_mount.rotation.x = -recoil * 0.16
 
 	if flash_timer > 0.0:
 		flash_timer -= delta
