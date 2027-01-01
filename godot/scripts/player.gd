@@ -7,29 +7,43 @@ const JUMP_VELOCITY: float = 8.2
 const GRAVITY: float = 20.0
 
 var model_root: Node3D
-var rifle_node: Node3D
-var muzzle_node: Node3D
-var muzzle_light: OmniLight3D
-var muzzle_mesh: MeshInstance3D
+var weapon_mount: Node3D
 var arm_l: Node3D
 var arm_r: Node3D
 var leg_l: Node3D
 var leg_r: Node3D
 
-var walk_phase: float = 0.0
-var recoil: float = 0.0
+# Arsenal: 0=Rifle, 1=Shotgun, 2=Pistol
+var weapons: Array[Dictionary] = [
+	{"name": "Винтовка", "path": "res://models/rifle.glb", "mag": 5, "max_mag": 5, "reserve": 20, "dmg": 2, "pellets": 1, "spread": 0.005, "range": 145.0, "cd": 0.55, "recoil": 1.0},
+	{"name": "Дробовик", "path": "res://models/shotgun.glb", "mag": 6, "max_mag": 6, "reserve": 24, "dmg": 1, "pellets": 6, "spread": 0.048, "range": 42.0, "cd": 0.72, "recoil": 1.35},
+	{"name": "Пистолет", "path": "res://models/pistol.glb", "mag": 12, "max_mag": 12, "reserve": 48, "dmg": 1, "pellets": 1, "spread": 0.015, "range": 72.0, "cd": 0.24, "recoil": 0.55},
+]
+var weapon_nodes: Array[Node3D] = []
+var current_weapon: int = 0
+var fire_cd: float = 0.0
+var reload_timer: float = 0.0
+var ads_active: bool = false
+
+var muzzle_mesh: MeshInstance3D
 var flash_timer: float = 0.0
+var recoil: float = 0.0
+var walk_phase: float = 0.0
 var step_timer: float = 0.0
 var active: bool = true
 
-signal shot_fired(hit_animal: Node3D, hit_pos: Vector3, is_kill: bool)
+var hp: float = 100.0
+var stamina: float = 100.0
+var carrying_trophy: String = "" # "" | "deer" | "boar"
+
+signal shot_fired(hit_animal: Node3D, hit_pos: Vector3, is_kill: bool, weapon_idx: int)
 signal footstep_triggered(sprinting: bool)
+signal status_changed(msg: String)
 
 func _ready() -> void:
 	floor_max_angle = deg_to_rad(48.0)
 	floor_snap_length = 0.45
 
-	# Capsule collider (real 1.76m explorer height)
 	var col := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.36
@@ -38,7 +52,6 @@ func _ready() -> void:
 	col.position = Vector3(0, 0.88, 0)
 	add_child(col)
 
-	# Load tactical military explorer GLB
 	var scene: PackedScene = load("res://models/character.glb")
 	if scene:
 		model_root = scene.instantiate()
@@ -48,164 +61,214 @@ func _ready() -> void:
 		leg_l = model_root.find_child("Leg_L", true, false)
 		leg_r = model_root.find_child("Leg_R", true, false)
 
-	# Attach detailed hunting rifle (rifle.glb) to right arm!
-	var rifle_scene: PackedScene = load("res://models/rifle.glb")
-	if rifle_scene:
-		rifle_node = rifle_scene.instantiate()
-		rifle_node.name = "EquippedRifle"
-		if arm_r:
-			arm_r.add_child(rifle_node)
-			rifle_node.position = Vector3(0.02, -0.34, 0.24)
-			rifle_node.rotation_degrees = Vector3(88, 0, 0)
-		else:
-			add_child(rifle_node)
-			rifle_node.position = Vector3(0.32, 1.18, 0.35)
+	# Dedicated hip/shoulder mount on the character's right side (NEVER clips through head!)
+	weapon_mount = Node3D.new()
+	weapon_mount.name = "WeaponMount"
+	weapon_mount.position = Vector3(-0.26, 1.18, 0.34)
+	add_child(weapon_mount)
 
-		# Muzzle reference point for flash & tracer
-		muzzle_node = Node3D.new()
-		muzzle_node.position = Vector3(0, 0.064, 0.82)
-		rifle_node.add_child(muzzle_node)
+	for i in range(weapons.size()):
+		var w_scn: PackedScene = load(weapons[i]["path"])
+		var wn: Node3D = w_scn.instantiate() if w_scn else Node3D.new()
+		wn.visible = (i == 0)
+		weapon_mount.add_child(wn)
+		weapon_nodes.append(wn)
 
-		muzzle_light = OmniLight3D.new()
-		muzzle_light.light_color = Color(1.0, 0.78, 0.35)
-		muzzle_light.light_energy = 6.0
-		muzzle_light.omni_range = 10.0
-		muzzle_light.visible = false
-		muzzle_node.add_child(muzzle_light)
-
-		muzzle_mesh = MeshInstance3D.new()
-		var sp := SphereMesh.new()
-		sp.radius = 0.14
-		sp.height = 0.28
-		muzzle_mesh.mesh = sp
-		var fm := StandardMaterial3D.new()
-		fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		fm.albedo_color = Color(1.0, 0.88, 0.42)
-		muzzle_mesh.material_override = fm
-		muzzle_mesh.visible = false
-		muzzle_node.add_child(muzzle_mesh)
+	# Lightweight unshaded muzzle flash sphere (no expensive persistent OmniLight3D!)
+	muzzle_mesh = MeshInstance3D.new()
+	var sp := SphereMesh.new()
+	sp.radius = 0.12
+	sp.height = 0.24
+	muzzle_mesh.mesh = sp
+	var fm := StandardMaterial3D.new()
+	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fm.albedo_color = Color(1.0, 0.86, 0.36)
+	muzzle_mesh.material_override = fm
+	muzzle_mesh.position = Vector3(0, 0.06, 0.78)
+	muzzle_mesh.visible = false
+	weapon_mount.add_child(muzzle_mesh)
 
 func set_active(is_on: bool) -> void:
 	active = is_on
 	visible = is_on
-	if rifle_node:
-		rifle_node.visible = is_on
+	if weapon_mount:
+		weapon_mount.visible = is_on
+	if not is_on:
+		ads_active = false
 	set_physics_process(is_on)
 
-func step_move(delta: float, move_vec: Vector2, cam_yaw: float, sprint: bool, jump_pressed: bool) -> void:
+func select_weapon(idx: int) -> void:
+	current_weapon = clampi(idx, 0, weapons.size() - 1)
+	for i in range(weapon_nodes.size()):
+		weapon_nodes[i].visible = (i == current_weapon)
+	if current_weapon != 0:
+		ads_active = false
+	reload_timer = 0.0
+	muzzle_mesh.position = Vector3(0, 0.06, 0.80 if current_weapon < 2 else 0.24)
+	status_changed.emit(weapons[current_weapon]["name"])
+
+func cycle_weapon() -> void:
+	select_weapon((current_weapon + 1) % weapons.size())
+
+func start_reload() -> void:
+	var w := weapons[current_weapon]
+	if reload_timer > 0.0 or w["mag"] >= w["max_mag"] or w["reserve"] <= 0:
+		return
+	reload_timer = 1.15
+	status_changed.emit("Перезарядка…")
+
+func refill_ammo_and_heal() -> void:
+	hp = 100.0
+	stamina = 100.0
+	weapons[0]["reserve"] = 25
+	weapons[1]["reserve"] = 30
+	weapons[2]["reserve"] = 60
+	status_changed.emit("Патроны и аптечка пополнены!")
+
+func take_damage(amount: float) -> void:
+	hp = maxf(0.0, hp - amount)
+	if hp <= 0.0:
+		hp = 100.0
+		global_position = Vector3(0, 1.0, 12)
+		status_changed.emit("Вы ранены! Возврат на базу")
+
+func step_move(delta: float, move_vec: Vector2, cam_yaw: float, sprint_want: bool, jump_pressed: bool) -> void:
 	if not active:
 		return
 
-	# Gravity & jump
+	if fire_cd > 0.0: fire_cd -= delta
+	if reload_timer > 0.0:
+		reload_timer -= delta
+		if reload_timer <= 0.0:
+			var w := weapons[current_weapon]
+			var need: int = w["max_mag"] - w["mag"]
+			var take: int = mini(need, w["reserve"])
+			w["mag"] += take
+			w["reserve"] -= take
+			status_changed.emit("%s заряжен" % w["name"])
+
+	var sprinting := sprint_want and stamina > 4.0 and move_vec.length_squared() > 0.05 and not ads_active
+	if sprinting:
+		stamina = maxf(0.0, stamina - 22.0 * delta)
+	else:
+		stamina = minf(100.0, stamina + 16.0 * delta)
+
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
 	elif jump_pressed:
 		velocity.y = JUMP_VELOCITY
 
-	# Camera-relative horizontal movement
 	var fwd := Vector3(-sin(cam_yaw), 0, -cos(cam_yaw))
 	var right := Vector3(cos(cam_yaw), 0, -sin(cam_yaw))
 	var dir := (fwd * move_vec.y + right * move_vec.x)
 	var moving := dir.length_squared() > 0.002
 
-	var target_spd := (SPRINT_SPEED if sprint else WALK_SPEED) if moving else 0.0
+	var target_spd := (SPRINT_SPEED if sprinting else (WALK_SPEED * 0.65 if ads_active else WALK_SPEED)) if moving else 0.0
 	if moving:
 		dir = dir.normalized()
-		var target_yaw := atan2(dir.x, dir.z)
+		var target_yaw := atan2(dir.x, dir.z) if not ads_active else cam_yaw + PI
 		rotation.y = lerp_angle(rotation.y, target_yaw, minf(1.0, 12.0 * delta))
 		if is_on_floor():
 			step_timer -= delta
 			if step_timer <= 0.0:
-				footstep_triggered.emit(sprint)
-				step_timer = 0.28 if sprint else 0.44
+				footstep_triggered.emit(sprinting)
+				step_timer = 0.28 if sprinting else 0.44
+	elif ads_active:
+		rotation.y = lerp_angle(rotation.y, cam_yaw + PI, minf(1.0, 14.0 * delta))
 
 	velocity.x = lerpf(velocity.x, dir.x * target_spd if moving else 0.0, minf(1.0, 12.0 * delta))
 	velocity.z = lerpf(velocity.z, dir.z * target_spd if moving else 0.0, minf(1.0, 12.0 * delta))
-
 	move_and_slide()
 
-	# Articulated limb swing & rifle aiming pose
+	# Clean articulated arm pose holding weapon cleanly at hip/shoulder height
 	if moving and is_on_floor():
-		walk_phase += delta * (13.0 if sprint else 8.5)
-		var swing := sin(walk_phase) * (0.78 if sprint else 0.50)
+		walk_phase += delta * (13.0 if sprinting else 8.5)
+		var swing := sin(walk_phase) * (0.72 if sprinting else 0.45)
 		if leg_l: leg_l.rotation.x = swing
 		if leg_r: leg_r.rotation.x = -swing
-		if arm_l: arm_l.rotation.x = -swing * 0.72
-		if arm_r: arm_r.rotation.x = lerpf(arm_r.rotation.x, -1.42 + recoil * 0.28, minf(1.0, 14.0 * delta))
+		if arm_l:
+			arm_l.rotation.x = -0.58 - swing * 0.10
+			arm_l.rotation.z = 0.26
+		if arm_r:
+			arm_r.rotation.x = -1.08 + recoil * 0.22
 	else:
 		if leg_l: leg_l.rotation.x = lerpf(leg_l.rotation.x, 0.0, minf(1.0, 10.0 * delta))
 		if leg_r: leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.0, minf(1.0, 10.0 * delta))
-		if arm_l: arm_l.rotation.x = lerpf(arm_l.rotation.x, 0.0, minf(1.0, 10.0 * delta))
-		if arm_r: arm_r.rotation.x = lerpf(arm_r.rotation.x, -1.52 + recoil * 0.30, minf(1.0, 14.0 * delta))
+		if arm_l:
+			arm_l.rotation.x = lerpf(arm_l.rotation.x, -0.54, minf(1.0, 10.0 * delta))
+			arm_l.rotation.z = lerpf(arm_l.rotation.z, 0.28, minf(1.0, 10.0 * delta))
+		if arm_r:
+			arm_r.rotation.x = lerpf(arm_r.rotation.x, -1.08 + recoil * 0.24, minf(1.0, 14.0 * delta))
 
-	# Decay recoil & muzzle flash
-	recoil = maxf(0.0, recoil - delta * 6.0)
+	# Smooth recoil kick on WeaponMount
+	recoil = maxf(0.0, recoil - delta * 6.5)
+	weapon_mount.position = Vector3(-0.26, 1.16 + recoil * 0.02, 0.34 - recoil * 0.12)
+	weapon_mount.rotation.x = -recoil * 0.18
+
 	if flash_timer > 0.0:
 		flash_timer -= delta
 		if flash_timer <= 0.0:
-			if muzzle_light: muzzle_light.visible = false
-			if muzzle_mesh: muzzle_mesh.visible = false
+			muzzle_mesh.visible = false
 
-func fire_rifle(cam: Camera3D, world_root: Node3D) -> void:
-	if not active or not cam:
+func fire_weapon(cam: Camera3D, world_root: Node3D) -> void:
+	if not active or not cam or fire_cd > 0.0 or reload_timer > 0.0:
+		return
+	var w := weapons[current_weapon]
+	if w["mag"] <= 0:
+		start_reload()
 		return
 
-	recoil = 1.0
-	flash_timer = 0.075
-	if muzzle_light: muzzle_light.visible = true
-	if muzzle_mesh: muzzle_mesh.visible = true
-
-	# Slight ballistic spread
-	var spread := Vector3(randf_range(-0.008, 0.008), randf_range(-0.008, 0.008), 0.0)
-	var ray_origin := cam.global_position
-	var ray_dir := (-cam.global_transform.basis.z + cam.global_transform.basis * spread).normalized()
-	var ray_end := ray_origin + ray_dir * 130.0
+	w["mag"] -= 1
+	fire_cd = w["cd"]
+	recoil = w["recoil"]
+	flash_timer = 0.06
+	muzzle_mesh.visible = true
 
 	var space := get_world_3d().direct_space_state
-	var query := PhysicsRayQueryParameters3D.create(ray_origin, ray_end)
-	query.exclude = [self]
-	var hit := space.intersect_ray(query)
+	var any_hit: Node3D = null
+	var any_kill := false
+	var last_impact := cam.global_position + (-cam.global_transform.basis.z * 50.0)
 
-	var impact_pos := ray_end
-	var hit_animal: Node3D = null
-	var is_kill := false
+	for _p in range(int(w["pellets"])):
+		var sp: float = float(w["spread"])
+		var spread_v := Vector3(randf_range(-sp, sp), randf_range(-sp, sp), 0.0)
+		var ray_dir: Vector3 = (-cam.global_transform.basis.z + cam.global_transform.basis * spread_v).normalized()
+		var ray_end: Vector3 = cam.global_position + ray_dir * float(w["range"])
+		var query := PhysicsRayQueryParameters3D.create(cam.global_position, ray_end)
+		query.exclude = [self]
+		var hit := space.intersect_ray(query)
+		if not hit.is_empty():
+			last_impact = hit.position
+			var col: Object = hit.collider
+			if col and col.has_method("apply_bullet_hit"):
+				any_hit = col
+				if col.apply_bullet_hit(ray_dir * 14.0, w["dmg"]):
+					any_kill = true
 
-	if not hit.is_empty():
-		impact_pos = hit.position
-		var collider: Object = hit.collider
-		if collider and collider.has_method("apply_bullet_hit"):
-			hit_animal = collider
-			is_kill = collider.apply_bullet_hit(ray_dir * 16.0)
-
-	# Spawn brief visible tracer beam from rifle muzzle to impact point
-	var start_pos := muzzle_node.global_position if muzzle_node else (global_position + Vector3(0, 1.35, 0))
-	_spawn_tracer(world_root, start_pos, impact_pos)
-	shot_fired.emit(hit_animal, impact_pos, is_kill)
+	_spawn_tracer(world_root, muzzle_mesh.global_position, last_impact)
+	shot_fired.emit(any_hit, last_impact, any_kill, current_weapon)
+	if w["mag"] == 0:
+		start_reload()
 
 func _spawn_tracer(world_root: Node3D, from_pos: Vector3, to_pos: Vector3) -> void:
 	var dist := from_pos.distance_to(to_pos)
-	if dist < 0.5:
-		return
+	if dist < 0.8: return
 	var beam := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.025
-	cyl.bottom_radius = 0.025
-	cyl.height = minf(dist, 65.0)
-	cyl.radial_segments = 6
+	cyl.top_radius = 0.02
+	cyl.bottom_radius = 0.02
+	cyl.height = minf(dist, 55.0)
+	cyl.radial_segments = 5
 	beam.mesh = cyl
-
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(1.0, 0.85, 0.35, 0.9)
+	mat.albedo_color = Color(1.0, 0.85, 0.36, 0.85)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	beam.material_override = mat
-
 	world_root.add_child(beam)
-	var mid := from_pos.lerp(to_pos, 0.5)
-	beam.global_position = mid
+	beam.global_position = from_pos.lerp(to_pos, 0.5)
 	beam.look_at(to_pos, Vector3.UP)
 	beam.rotate_object_local(Vector3.RIGHT, PI * 0.5)
-
 	var tw := world_root.create_tween()
-	tw.tween_property(mat, "albedo_color:a", 0.0, 0.14)
+	tw.tween_property(mat, "albedo_color:a", 0.0, 0.12)
 	tw.tween_callback(beam.queue_free)

@@ -1,9 +1,10 @@
 class_name TerrainMath
 extends RefCounted
 
-const WORLD_SIZE: float = 440.0
-const WORLD_HALF: float = 220.0
+const WORLD_SIZE: float = 520.0
+const WORLD_HALF: float = 260.0
 const WATER_LEVEL: float = -1.2
+const HELIPAD_POS := Vector2(14.5, -1.5)
 
 static func get_road_distance(x: float, z: float) -> float:
 	var angle: float = atan2(z, x)
@@ -21,16 +22,17 @@ static func is_on_lake(x: float, z: float) -> bool:
 static func get_height(x: float, z: float) -> float:
 	var d: float = sqrt(x * x + z * z)
 	var h: float = (
-		sin(x * 0.022) * cos(z * 0.020) * 5.2
-		+ sin(x * 0.055 + 1.3) * sin(z * 0.048 - 0.7) * 2.1
-		+ cos((x + z) * 0.032) * 1.4
+		sin(x * 0.022) * cos(z * 0.020) * 5.0
+		+ sin(x * 0.055 + 1.3) * sin(z * 0.048 - 0.7) * 1.9
+		+ cos((x + z) * 0.032) * 1.2
 	)
 
-	var rim_t: float = clampf((d - 115.0) / 85.0, 0.0, 1.0)
+	# Tall distant mountain ring hides the edge of the world even at ALT 80m!
+	var rim_t: float = clampf((d - 115.0) / 110.0, 0.0, 1.0)
 	var rim_s: float = rim_t * rim_t * (3.0 - 2.0 * rim_t)
 	var ang: float = atan2(z, x)
-	var peak_noise: float = 1.0 + 0.38 * sin(ang * 5.0 + 0.8) + 0.25 * cos(ang * 9.0 - 0.4)
-	h += rim_s * 38.0 * peak_noise
+	var peak_noise: float = 1.0 + 0.36 * sin(ang * 5.0 + 0.8) + 0.24 * cos(ang * 9.0 - 0.4)
+	h += rim_s * 54.0 * peak_noise
 
 	# North-east plateau for watchtower
 	var tower_d: float = sqrt((x - 42.0) * (x - 42.0) + (z + 38.0) * (z + 38.0))
@@ -38,12 +40,6 @@ static func get_height(x: float, z: float) -> float:
 		var tt: float = clampf(1.0 - tower_d / 22.0, 0.0, 1.0)
 		var ts: float = tt * tt * (3.0 - 2.0 * tt)
 		h = lerpf(h, 9.2, ts)
-
-	# Flat central plaza for cabin, helipad H, jeep & UH-60
-	if d < 34.0:
-		var pt: float = clampf(1.0 - d / 34.0, 0.0, 1.0)
-		var ps: float = pt * pt * (3.0 - 2.0 * pt)
-		h = lerpf(h, 0.0, ps)
 
 	# Scenic valley lake basin
 	var lx: float = (x + 68.0) * 0.9
@@ -61,6 +57,19 @@ static func get_height(x: float, z: float) -> float:
 		var rs: float = rt * rt * (3.0 - 2.0 * rt)
 		var base_road_h: float = maxf(0.15, h * 0.55)
 		h = lerpf(h, base_road_h, rs * 0.65)
+
+	# Strictly dead-flat central plaza (r <= 26m = exact y=0.0!) covering cabin, SUV & helipad H!
+	if d < 42.0:
+		var pt: float = clampf((42.0 - d) / 16.0, 0.0, 1.0)
+		var ps: float = pt * pt * (3.0 - 2.0 * pt)
+		h = lerpf(h, 0.0, ps)
+
+	# Extra guarantee for helipad H plateau at (14.5, -1.5)
+	var hp_d: float = sqrt((x - HELIPAD_POS.x) * (x - HELIPAD_POS.x) + (z - HELIPAD_POS.y) * (z - HELIPAD_POS.y))
+	if hp_d < 16.0:
+		var ht: float = clampf((16.0 - hp_d) / 6.0, 0.0, 1.0)
+		var hs: float = ht * ht * (3.0 - 2.0 * ht)
+		h = lerpf(h, 0.0, hs)
 
 	return h
 

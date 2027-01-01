@@ -10,9 +10,17 @@ var wheel_fl: VehicleWheel3D
 var wheel_fr: VehicleWheel3D
 var wheel_rl: VehicleWheel3D
 var wheel_rr: VehicleWheel3D
+var trunk_door: Node3D
+var door_fl: Node3D
+var door_fr: Node3D
 var headlight_l: SpotLight3D
 var headlight_r: SpotLight3D
+
 var is_driven: bool = false
+var trunk_open: bool = false
+var trunk_angle: float = 0.0
+var door_open_timer: float = 0.0
+var stored_trophies: Array[String] = []
 
 func _ready() -> void:
 	mass = 1650.0
@@ -21,7 +29,6 @@ func _ready() -> void:
 	linear_damp = 0.12
 	angular_damp = 0.55
 
-	# Main chassis collision box
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(2.1, 1.55, 4.5)
@@ -29,20 +36,18 @@ func _ready() -> void:
 	col.position = Vector3(0, 1.32, 0)
 	add_child(col)
 
-	# Load pro tactical 4x4 SUV model with riveted metal roughness accent
 	var scene: PackedScene = load("res://models/car_suv.glb")
 	if scene:
 		var body: Node3D = scene.instantiate()
 		add_child(body)
-		_apply_panel_texture(body)
-
-		# Create 4 real VehicleWheel3D nodes wrapping the Blender wheel meshes!
+		trunk_door = body.find_child("Trunk_Door", true, false) as Node3D
+		door_fl = body.find_child("Door_FL", true, false) as Node3D
+		door_fr = body.find_child("Door_FR", true, false) as Node3D
 		wheel_fl = _create_wheel("Wheel_FL", body, Vector3(-1.06, 0.50, 1.38), true)
 		wheel_fr = _create_wheel("Wheel_FR", body, Vector3(1.06, 0.50, 1.38), true)
 		wheel_rl = _create_wheel("Wheel_RL", body, Vector3(-1.06, 0.50, -1.38), false)
 		wheel_rr = _create_wheel("Wheel_RR", body, Vector3(1.06, 0.50, -1.38), false)
 
-	# Dual night headlight beams
 	headlight_l = _make_headlight(Vector3(-0.70, 1.05, 2.25))
 	headlight_r = _make_headlight(Vector3(0.70, 1.05, 2.25))
 
@@ -54,29 +59,9 @@ func _make_headlight(pos: Vector3) -> SpotLight3D:
 	s.light_energy = 0.0
 	s.spot_range = 42.0
 	s.spot_angle = 32.0
+	s.visible = false # ZERO daytime GPU cost!
 	add_child(s)
 	return s
-
-func _apply_panel_texture(root: Node) -> void:
-	var rough_tex: Texture2D = load("res://textures/metal_panel_roughness.png")
-	var norm_tex: Texture2D = load("res://textures/metal_panel_normal.png")
-	for m in root.find_children("*", "MeshInstance3D", true, false):
-		var mi := m as MeshInstance3D
-		if not mi or not mi.mesh:
-			continue
-		for s in range(mi.mesh.get_surface_count()):
-			var mat := mi.get_active_material(s)
-			if mat is StandardMaterial3D and ("Orange" in mat.resource_name or "Armor" in mat.resource_name):
-				var dup := mat.duplicate() as StandardMaterial3D
-				if rough_tex:
-					dup.roughness_texture = rough_tex
-				if norm_tex:
-					dup.normal_enabled = true
-					dup.normal_texture = norm_tex
-					dup.normal_scale = 0.45
-				dup.uv1_triplanar = true
-				dup.uv1_scale = Vector3(0.55, 0.55, 0.55)
-				mi.set_surface_override_material(s, dup)
 
 func _create_wheel(wheel_name: String, body_root: Node3D, fallback_pos: Vector3, is_front: bool) -> VehicleWheel3D:
 	var w := VehicleWheel3D.new()
@@ -106,11 +91,41 @@ func _create_wheel(wheel_name: String, body_root: Node3D, fallback_pos: Vector3,
 	add_child(w)
 	return w
 
+func toggle_trunk() -> bool:
+	trunk_open = not trunk_open
+	return trunk_open
+
+func flash_door_anim() -> void:
+	door_open_timer = 0.95
+
+func get_trunk_world_pos() -> Vector3:
+	return global_position - global_transform.basis.z * 2.45
+
 func set_headlights(intensity: float) -> void:
-	if headlight_l: headlight_l.light_energy = intensity
-	if headlight_r: headlight_r.light_energy = intensity
+	var on := intensity > 0.1
+	if headlight_l:
+		headlight_l.visible = on
+		headlight_l.light_energy = intensity
+	if headlight_r:
+		headlight_r.visible = on
+		headlight_r.light_energy = intensity
 
 func drive_step(delta: float, move_vec: Vector2, boost: bool, handbrake: bool) -> void:
+	# Animate hinged Trunk_Door opening upward (~80 deg)
+	var target_trunk := deg_to_rad(82.0) if trunk_open else 0.0
+	trunk_angle = lerpf(trunk_angle, target_trunk, minf(1.0, 6.5 * delta))
+	if trunk_door:
+		trunk_door.rotation.x = trunk_angle
+
+	# Animate hinged front door on enter/exit
+	if door_open_timer > 0.0:
+		door_open_timer = maxf(0.0, door_open_timer - delta)
+	var target_d := deg_to_rad(52.0) if door_open_timer > 0.0 else 0.0
+	if door_fl:
+		door_fl.rotation.y = lerpf(door_fl.rotation.y, target_d, minf(1.0, 8.0 * delta))
+	if door_fr:
+		door_fr.rotation.y = lerpf(door_fr.rotation.y, -target_d, minf(1.0, 8.0 * delta))
+
 	if not is_driven:
 		engine_force = 0.0
 		brake = 18.0
@@ -119,7 +134,6 @@ func drive_step(delta: float, move_vec: Vector2, boost: bool, handbrake: bool) -
 
 	var target_steer := -move_vec.x * MAX_STEER
 	steering = lerpf(steering, target_steer, minf(1.0, 7.5 * delta))
-
 	if handbrake:
 		engine_force = 0.0
 		brake = MAX_BRAKE_FORCE
