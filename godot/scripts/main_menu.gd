@@ -22,14 +22,15 @@ func _build_showcase_3d() -> void:
 	env.sky = sky
 	env.background_mode = Environment.BG_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.72
+	env.ambient_light_energy = 0.62
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.88
+	env.tonemap_exposure = 0.80
 	env.glow_enabled = true
-	env.glow_intensity = 0.35
-	env.glow_bloom = 0.16
+	env.glow_intensity = 0.28
+	env.glow_bloom = 0.10
+	env.glow_hdr_threshold = 1.15
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.08
+	env.adjustment_contrast = 1.09
 	env.adjustment_saturation = 1.12
 	we.environment = env
 	add_child(we)
@@ -37,8 +38,10 @@ func _build_showcase_3d() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-16, -42, 0)
 	sun.light_color = Color(1.0, 0.80, 0.52)
-	sun.light_energy = 1.65
+	sun.light_energy = 1.45
 	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance = 18.0
 	add_child(sun)
 
 	# Real PolyHaven scanned wet asphalt turntable floor
@@ -53,8 +56,8 @@ func _build_showcase_3d() -> void:
 	fm.normal_enabled = true
 	fm.normal_texture = load("res://textures/cc0/asphalt_02_normal.jpg")
 	fm.roughness_texture = load("res://textures/cc0/asphalt_02_roughness.jpg")
-	fm.roughness = 0.58
-	fm.metallic = 0.18
+	fm.roughness = 0.44
+	fm.metallic = 0.22
 	fm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	fm.uv1_scale = Vector3(12, 12, 12)
 	fl.material_override = fm

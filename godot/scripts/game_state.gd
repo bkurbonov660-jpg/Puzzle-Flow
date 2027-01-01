@@ -30,8 +30,7 @@ func is_race() -> bool:
 
 func start_mode(new_mode: String) -> void:
 	mode = new_mode
-	if new_mode == "winter_solo":
-		rain_enabled = true # snow particles
+	rain_enabled = (new_mode == "winter_solo")
 	get_tree().change_scene_to_file("res://scenes/race.tscn")
 
 func back_to_menu() -> void:

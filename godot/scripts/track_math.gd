@@ -4,6 +4,7 @@ extends RefCounted
 const SAMPLES: int = 128
 const ROAD_HALF_WIDTH: float = 5.6
 const TOTAL_LAPS: int = 3
+const LAP_LENGTH: float = 780.0
 
 static func get_point_at_t(t: float) -> Vector3:
 	var a: float = t * TAU
@@ -16,11 +17,19 @@ static func get_point_at_t(t: float) -> Vector3:
 	var y: float = (sin(a * 2.0 - 0.8) * 5.2 + cos(a * 3.0 + 0.2) * 2.8 + 3.2) * (1.0 - village_flat * 0.85)
 	return Vector3(x, y, z)
 
+static func advance_t_meters(t: float, meters: float) -> float:
+	return fposmod(t + meters / LAP_LENGTH, 1.0)
+
 static func get_tangent_at_t(t: float) -> Vector3:
 	var p0 := get_point_at_t(fposmod(t - 0.002, 1.0))
 	var p1 := get_point_at_t(fposmod(t + 0.002, 1.0))
 	var d := p1 - p0
 	return d.normalized() if d.length_squared() > 0.0001 else Vector3.FORWARD
+
+static func get_lookahead_curvature(t: float, dist_m: float) -> float:
+	var fwd_now := get_tangent_at_t(t)
+	var fwd_ahead := get_tangent_at_t(advance_t_meters(t, dist_m))
+	return clampf(fwd_now.dot(fwd_ahead), -1.0, 1.0)
 
 static func get_right_at_t(t: float) -> Vector3:
 	var fwd := get_tangent_at_t(t)
@@ -38,6 +47,19 @@ static func get_closest_t(world_pos: Vector3) -> float:
 		if d < best_d:
 			best_d = d
 			best_t = t
+	# Two local refinement passes eliminate ~6m staircase jitter
+	var dt := 0.5 / float(SAMPLES)
+	for _pass in range(2):
+		for s in [-1.0, 1.0]:
+			var ct := fposmod(best_t + s * dt, 1.0)
+			var cp := get_point_at_t(ct)
+			var cdx := world_pos.x - cp.x
+			var cdz := world_pos.z - cp.z
+			var cd := cdx * cdx + cdz * cdz
+			if cd < best_d:
+				best_d = cd
+				best_t = ct
+		dt *= 0.5
 	return best_t
 
 static func get_terrain_height(x: float, z: float) -> float:

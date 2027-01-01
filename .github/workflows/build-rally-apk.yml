@@ -72,40 +72,40 @@ jobs:
 
       - name: Export Native Android APK
         run: |
-          "$HOME/.local/bin/godot4" --headless --path godot --export-debug "Android" "../ApexRally-v2.0.0.apk"
-          ls -lh ApexRally-v2.0.0.apk
+          "$HOME/.local/bin/godot4" --headless --path godot --export-debug "Android" "../ApexRally-v3.0.0.apk"
+          ls -lh ApexRally-v3.0.0.apk
 
       - name: Verify APK alignment, signature & manifest
         run: |
           BUILD_TOOLS=$(ls -d "${ANDROID_HOME}/build-tools/"* | sort -V | tail -n 1)
-          "${BUILD_TOOLS}/zipalign" -c -v 4 ApexRally-v2.0.0.apk | tail -n 5
-          "${BUILD_TOOLS}/apksigner" verify --verbose --print-certs ApexRally-v2.0.0.apk
-          "${BUILD_TOOLS}/aapt" dump badging ApexRally-v2.0.0.apk | head -n 10
+          "${BUILD_TOOLS}/zipalign" -c -v 4 ApexRally-v3.0.0.apk | tail -n 5
+          "${BUILD_TOOLS}/apksigner" verify --verbose --print-certs ApexRally-v3.0.0.apk
+          "${BUILD_TOOLS}/aapt" dump badging ApexRally-v3.0.0.apk | head -n 10
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ApexRally-v2.0.0-APK
-          path: ApexRally-v2.0.0.apk
+          name: ApexRally-v3.0.0-APK
+          path: ApexRally-v3.0.0.apk
 
-      - name: Publish GitHub Release rally-v2.0.0
+      - name: Publish GitHub Release rally-v3.0.0
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: rally-v2.0.0
-          name: "Apex Rally GP v2.0.0 — Real CC0 HDRIs, PolyHaven 1K PBR Scans & Scitizia Rally Cars"
+          tag_name: rally-v3.0.0
+          name: "Apex Rally GP v3.0.0 — Custom Blender Cars w/ 1P Cockpit, Smart AI, Joystick & Audio"
           body: |
-            ## Apex Rally GP v2.0.0 — Godot 4.3 `Mobile` (Vulkan)
-            Скачай `ApexRally-v2.0.0.apk` и ставь поверх `v1.0.0` (сертификат подписи `debug.keystore` сохранён!).
+            ## Apex Rally GP v3.0.0 — Godot 4.3 `Mobile` (Vulkan)
+            Скачай `ApexRally-v3.0.0.apk` и ставь поверх предыдущей версии (подпись `debug.keystore` сохранена!).
 
-            ### Что кардинально обновлено (убрана «картонность»!):
-            - **4 настоящие раллийные CC0-модели (`kayquer/scitizia-frota-64`)** с UV-ливреями, салоном, брызговиками, 4-фарными балками, выхлопом и отдельными колёсами (`clearcoat` лак!):
-              - **Ciclone #108** (сине-жёлтый Subaru WRC седан — машина игрока)
-              - **Redemoinho 22 #61** (бело-красное купе Group-B)
-              - **Vendaval B #1** (бело-зелёный ралли-хэтчбек)
-              - **Ferrão #155** (красный среднемоторный суперкар)
-            - **Настоящие CC0 HDRI (`PolyHaven`)**: `bambanani_sunset.hdr` (Golden Hour), `noon_grass.hdr` (День), `farm_sunset.hdr` (Ночь/сумерки) + **`ReflectionProbe`**!
-            - **Настоящие 1K фотосканы PBR (`PolyHaven`)**: `asphalt_02`, `snow_02`, `aerial_grass_rock`, `wood_planks` и `stone_wall` (`Albedo + Normal + Roughness`) с **анизотропной фильтрацией**!
-            - **Дома и трасса**: реальное дерево и камень на альпийских шале, городских домах и гараже.
-          files: ApexRally-v2.0.0.apk
+            ### Что нового в v3.0.0:
+            - **Новые машины с нуля в Blender (`bpy`)** — **0 скачанных 3D-моделей машин!** Полый салон, **красивый кокпит** (приборная панель с цифровым экраном, ковшеобразные сиденья с красными 4-точечными ремнями, каркас безопасности, секвентальная КПП, гидроручник, зеркало, полупрозрачные стёкла), **анимированный руль с жёлтой меткой**, 6-спицевые диски со статичными красными суппортами и динамические стоп-сигналы!
+            - **Настоящий вид от 1-го лица (`1P Салон`)** — переключение камер: `3P → Салон → Капот` (кнопка `🎥` или клавиша `C`).
+            - **Переключаемое управление**: классические `Стрелки (◀ ▶)` **ИЛИ плавный виртуальный `Джойстик`** (кнопка `⇄ Джойст.` вверху справа), а также **2-рядные педали + `НИТРО`!**
+            - **Умные боты AI**: торможение перед поворотами по кривизне трассы (`18m`/`36m`), обгоны и уклонение от машин, честный баланс темпа и выезд задним ходом при застревании.
+            - **Улучшенная физика AWD 40/60**: заниженный центр тяжести, задний ручник для дрифта, стабилизатор крена и ускорение `НИТРО` (быстрее заряжается в дрифте!).
+            - **Процедурный звук (`RallyAudio`)**: рёв оппозитного мотора, свист турбины, визг резины, отстрелы при переключениях и сигналы отсчёта `3..2..1..GO!`.
+            - **Мини-карта (радар)**, **пауза/рестарт** со сменой света/погоды и **оптимизация под Android** (`MultiMesh` для пропсов, billboard-частицы, `SHADOW_ORTHOGONAL`).
+            - Сохранены реальные CC0 **HDRI** (`PolyHaven`) и **1K PBR-фотосканы** окружения (асфальт, снег, трава/скалы, дерево, камень).
+          files: ApexRally-v3.0.0.apk
           draft: false
           prerelease: false
