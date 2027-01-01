@@ -42,10 +42,23 @@ func _ready() -> void:
 	if scn:
 		body_mesh = scn.instantiate()
 		add_child(body_mesh)
-		wheels.append(_attach_wheel("Wheel_FL", Vector3(-0.92, 0.35, 1.32), true))
-		wheels.append(_attach_wheel("Wheel_FR", Vector3(0.92, 0.35, 1.32), true))
-		wheels.append(_attach_wheel("Wheel_RL", Vector3(-0.92, 0.35, -1.32), false))
-		wheels.append(_attach_wheel("Wheel_RR", Vector3(0.92, 0.35, -1.32), false))
+		var baked_shadow := body_mesh.find_child("Sombra", true, false) as Node3D
+		if baked_shadow:
+			baked_shadow.visible = false
+		# Subtle clearcoat polish so real HDRI sky & ReflectionProbe shine off the car curves!
+		for mi in body_mesh.find_children("*", "MeshInstance3D", true, false):
+			var m_node := mi as MeshInstance3D
+			if m_node and m_node.mesh:
+				for s_idx in range(m_node.mesh.get_surface_count()):
+					var mat := m_node.get_active_material(s_idx) as StandardMaterial3D
+					if mat and mat.resource_name.to_lower().find("roda") == -1:
+						mat.clearcoat_enabled = true
+						mat.clearcoat = 0.72
+						mat.clearcoat_roughness = 0.14
+		wheels.append(_attach_wheel("Roda_DE", Vector3(0.84, 0.34, 1.32), true))
+		wheels.append(_attach_wheel("Roda_DD", Vector3(-0.84, 0.34, 1.32), true))
+		wheels.append(_attach_wheel("Roda_TE", Vector3(0.84, 0.34, -1.32), false))
+		wheels.append(_attach_wheel("Roda_TD", Vector3(-0.84, 0.34, -1.32), false))
 
 	# Grounded contact shadow blob (0 extra shadow passes!)
 	var cs := MeshInstance3D.new()

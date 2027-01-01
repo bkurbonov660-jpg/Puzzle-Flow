@@ -2,10 +2,11 @@ extends Node3D
 
 var world_env: WorldEnvironment
 var sun: DirectionalLight3D
-var sky_mat: ProceduralSkyMaterial
+var sky_mat: PanoramaSkyMaterial
 var sun_shafts: Node3D
 var weather_fx: GPUParticles3D
 var hud: RallyHUD
+var refl_probe: ReflectionProbe
 
 var player_car: RallyCar
 var racers: Array[RallyCar] = []
@@ -26,6 +27,11 @@ func _ready() -> void:
 	_build_weather_particles()
 	_spawn_cars()
 
+	refl_probe = ReflectionProbe.new()
+	refl_probe.size = Vector3(32, 12, 32)
+	refl_probe.update_mode = ReflectionProbe.UPDATE_ONCE
+	add_child(refl_probe)
+
 	camera = Camera3D.new()
 	camera.fov = 60.0
 	camera.far = 420.0
@@ -43,7 +49,7 @@ func _ready() -> void:
 func _setup_env_and_lighting() -> void:
 	world_env = WorldEnvironment.new()
 	var env := Environment.new()
-	sky_mat = ProceduralSkyMaterial.new()
+	sky_mat = PanoramaSkyMaterial.new()
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	env.sky = sky
@@ -51,16 +57,16 @@ func _setup_env_and_lighting() -> void:
 	env.background_color = Color(0.28, 0.36, 0.48)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY if GameState.gfx["hdri_sky"] else Environment.AMBIENT_SOURCE_COLOR
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.72
+	env.tonemap_exposure = 0.78
 	env.fog_enabled = true
-	env.fog_density = 0.0022
+	env.fog_density = 0.0020
 	env.glow_enabled = GameState.gfx["bloom"]
-	env.glow_intensity = 0.35
-	env.glow_bloom = 0.16
+	env.glow_intensity = 0.34
+	env.glow_bloom = 0.14
 	env.adjustment_enabled = GameState.gfx["color_grading"]
 	env.adjustment_brightness = 0.98
 	env.adjustment_contrast = 1.09
-	env.adjustment_saturation = 1.14
+	env.adjustment_saturation = 1.12
 	world_env.environment = env
 	add_child(world_env)
 
@@ -74,32 +80,29 @@ func _apply_tod(tod: String) -> void:
 	GameState.time_of_day = tod
 	var env := world_env.environment
 	if tod == "golden":
-		sky_mat.sky_top_color = Color(0.18, 0.30, 0.58)
-		sky_mat.sky_horizon_color = Color(0.95, 0.58, 0.30)
-		sky_mat.ground_horizon_color = Color(0.76, 0.44, 0.24)
-		env.fog_light_color = Color(0.92, 0.62, 0.38)
-		env.ambient_light_energy = 0.50
+		sky_mat.panorama = load("res://hdris/bambanani_sunset.hdr")
+		sky_mat.energy_multiplier = 1.15
+		env.fog_light_color = Color(0.86, 0.58, 0.36)
+		env.ambient_light_energy = 0.65
 		sun.rotation_degrees = Vector3(-16, -42, 0)
-		sun.light_color = Color(1.0, 0.78, 0.48)
-		sun.light_energy = 1.45
+		sun.light_color = Color(1.0, 0.80, 0.52)
+		sun.light_energy = 1.35
 	elif tod == "day":
-		sky_mat.sky_top_color = Color(0.16, 0.42, 0.80)
-		sky_mat.sky_horizon_color = Color(0.68, 0.82, 0.96)
-		sky_mat.ground_horizon_color = Color(0.58, 0.72, 0.86)
-		env.fog_light_color = Color(0.68, 0.82, 0.96)
-		env.ambient_light_energy = 0.42
+		sky_mat.panorama = load("res://hdris/noon_grass.hdr")
+		sky_mat.energy_multiplier = 0.92
+		env.fog_light_color = Color(0.66, 0.80, 0.94)
+		env.ambient_light_energy = 0.52
 		sun.rotation_degrees = Vector3(-48, -32, 0)
 		sun.light_color = Color(1.0, 0.95, 0.86)
-		sun.light_energy = 0.86
+		sun.light_energy = 0.82
 	else:
-		sky_mat.sky_top_color = Color(0.05, 0.08, 0.20)
-		sky_mat.sky_horizon_color = Color(0.13, 0.20, 0.34)
-		sky_mat.ground_horizon_color = Color(0.10, 0.14, 0.26)
-		env.fog_light_color = Color(0.13, 0.20, 0.34)
-		env.ambient_light_energy = 0.42
+		sky_mat.panorama = load("res://hdris/farm_sunset.hdr")
+		sky_mat.energy_multiplier = 0.22
+		env.fog_light_color = Color(0.11, 0.16, 0.28)
+		env.ambient_light_energy = 0.40
 		sun.rotation_degrees = Vector3(-36, 48, 0)
-		sun.light_color = Color(0.58, 0.74, 1.0)
-		sun.light_energy = 0.68
+		sun.light_color = Color(0.56, 0.72, 1.0)
+		sun.light_energy = 0.58
 
 	var night := (tod == "night")
 	if sun_shafts:
@@ -168,14 +171,15 @@ func _build_terrain() -> void:
 
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
-	if not winter and GameState.gfx["noise_detail"]:
-		mat.albedo_texture = load("res://textures/terrain_grass_albedo.png")
+	if GameState.gfx["noise_detail"]:
+		mat.albedo_texture = load("res://textures/cc0/snow_02_albedo.jpg" if winter else "res://textures/cc0/aerial_grass_rock_albedo.jpg")
 	if GameState.gfx["normal_maps"]:
 		mat.normal_enabled = true
-		mat.normal_texture = load("res://textures/snow_road_normal.png" if winter else "res://textures/terrain_grass_normal.png")
+		mat.normal_texture = load("res://textures/cc0/snow_02_normal.jpg" if winter else "res://textures/cc0/aerial_grass_rock_normal.jpg")
 	if GameState.gfx["roughness_maps"]:
-		mat.roughness_texture = load("res://textures/snow_road_roughness.png" if winter else "res://textures/terrain_grass_roughness.png")
+		mat.roughness_texture = load("res://textures/cc0/snow_02_roughness.jpg" if winter else "res://textures/cc0/aerial_grass_rock_roughness.jpg")
 	mat.roughness = 0.72 if winter else 0.90
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	mesh.surface_set_material(0, mat)
 
 	var mi := MeshInstance3D.new()
@@ -224,12 +228,13 @@ func _build_road_mesh() -> void:
 	mat.albedo_texture = load("res://textures/snow_road_albedo.png" if winter else "res://textures/asphalt_albedo.png")
 	if GameState.gfx["normal_maps"]:
 		mat.normal_enabled = true
-		mat.normal_texture = load("res://textures/snow_road_normal.png" if winter else "res://textures/asphalt_normal.png")
+		mat.normal_texture = load("res://textures/cc0/snow_02_normal.jpg" if winter else "res://textures/cc0/asphalt_02_normal.jpg")
 	if GameState.gfx["roughness_maps"]:
-		mat.roughness_texture = load("res://textures/snow_road_roughness.png" if winter else "res://textures/asphalt_roughness.png")
+		mat.roughness_texture = load("res://textures/cc0/snow_02_roughness.jpg" if winter else "res://textures/cc0/asphalt_02_roughness.jpg")
 	# Glossy wet puddle reflection sheen!
-	mat.metallic = 0.24 if (GameState.gfx["puddle_reflections"] and not winter) else 0.05
-	mat.roughness = 0.42 if (GameState.gfx["puddle_reflections"] and not winter) else 0.65
+	mat.metallic = 0.28 if (GameState.gfx["puddle_reflections"] and not winter) else 0.05
+	mat.roughness = 0.36 if (GameState.gfx["puddle_reflections"] and not winter) else 0.62
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	mesh.surface_set_material(0, mat)
 
 	var mi := MeshInstance3D.new()
@@ -248,6 +253,28 @@ func _place_prop(path: String, pos: Vector3, yaw: float) -> void:
 	var inst: Node3D = scn.instantiate()
 	inst.position = pos
 	inst.rotation.y = yaw
+	if path.find("town_") != -1 or path.find("garage") != -1:
+		var wood_alb: Texture2D = load("res://textures/cc0/wood_planks_albedo.jpg")
+		var wood_nrm: Texture2D = load("res://textures/cc0/wood_planks_normal.jpg")
+		var stone_alb: Texture2D = load("res://textures/cc0/stone_wall_albedo.jpg")
+		var stone_nrm: Texture2D = load("res://textures/cc0/stone_wall_normal.jpg")
+		for mi in inst.find_children("*", "MeshInstance3D", true, false):
+			var mn := mi as MeshInstance3D
+			if not mn or not mn.mesh: continue
+			for si in range(mn.mesh.get_surface_count()):
+				var sm := mn.get_active_material(si) as StandardMaterial3D
+				if not sm: continue
+				var mname := sm.resource_name.to_lower()
+				if mname.find("wood") != -1:
+					sm.albedo_texture = wood_alb
+					sm.normal_enabled = true; sm.normal_texture = wood_nrm
+					sm.uv1_triplanar = true; sm.uv1_scale = Vector3(0.45, 0.45, 0.45)
+					sm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+				elif mname.find("stone") != -1 or mname.find("base") != -1 or mname.find("plaster") != -1 or mname.find("wall") != -1:
+					sm.albedo_texture = stone_alb
+					sm.normal_enabled = true; sm.normal_texture = stone_nrm
+					sm.uv1_triplanar = true; sm.uv1_scale = Vector3(0.40, 0.40, 0.40)
+					sm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	add_child(inst)
 
 func _populate_village_and_track_props() -> void:

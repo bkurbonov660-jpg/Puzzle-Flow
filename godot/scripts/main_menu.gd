@@ -13,48 +13,50 @@ func _ready() -> void:
 func _build_showcase_3d() -> void:
 	var we := WorldEnvironment.new()
 	var env := Environment.new()
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.18, 0.28, 0.56)
-	sky_mat.sky_horizon_color = Color(0.95, 0.58, 0.30) # Golden hour!
-	sky_mat.ground_horizon_color = Color(0.75, 0.44, 0.24)
-	sky_mat.ground_bottom_color = Color(0.14, 0.14, 0.16)
+	var psky := PanoramaSkyMaterial.new()
+	var hdr: Texture2D = load("res://hdris/bambanani_sunset.hdr")
+	if hdr:
+		psky.panorama = hdr
 	var sky := Sky.new()
-	sky.sky_material = sky_mat
+	sky.sky_material = psky
 	env.sky = sky
 	env.background_mode = Environment.BG_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.55
+	env.ambient_light_energy = 0.72
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.92
+	env.tonemap_exposure = 0.88
 	env.glow_enabled = true
-	env.glow_intensity = 0.45
-	env.glow_bloom = 0.25
+	env.glow_intensity = 0.35
+	env.glow_bloom = 0.16
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.10
-	env.adjustment_saturation = 1.16
+	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 1.12
 	we.environment = env
 	add_child(we)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-16, -42, 0) # Golden hour low sun
-	sun.light_color = Color(1.0, 0.78, 0.48)
-	sun.light_energy = 2.1
+	sun.rotation_degrees = Vector3(-16, -42, 0)
+	sun.light_color = Color(1.0, 0.80, 0.52)
+	sun.light_energy = 1.65
 	sun.shadow_enabled = true
 	add_child(sun)
 
-	# Wet asphalt turntable floor
+	# Real PolyHaven scanned wet asphalt turntable floor
 	var fl := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
-	cyl.top_radius = 28.0
-	cyl.bottom_radius = 28.0
+	cyl.top_radius = 30.0
+	cyl.bottom_radius = 30.0
 	cyl.height = 0.2
 	fl.mesh = cyl
 	var fm := StandardMaterial3D.new()
-	fm.albedo_texture = load("res://textures/asphalt_albedo.png")
+	fm.albedo_texture = load("res://textures/cc0/asphalt_02_albedo.jpg")
 	fm.normal_enabled = true
-	fm.normal_texture = load("res://textures/asphalt_normal.png")
-	fm.roughness_texture = load("res://textures/asphalt_roughness.png")
-	fm.uv1_scale = Vector3(8, 8, 8)
+	fm.normal_texture = load("res://textures/cc0/asphalt_02_normal.jpg")
+	fm.roughness_texture = load("res://textures/cc0/asphalt_02_roughness.jpg")
+	fm.roughness = 0.58
+	fm.metallic = 0.18
+	fm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	fm.uv1_scale = Vector3(12, 12, 12)
 	fl.material_override = fm
 	fl.position = Vector3(0, -0.1, 0)
 	add_child(fl)
@@ -62,8 +64,16 @@ func _build_showcase_3d() -> void:
 	var car_scn: PackedScene = load("res://models/rally_car.glb")
 	if car_scn:
 		showcase_car = car_scn.instantiate()
-		showcase_car.position = Vector3(0.8, 0.0, 0.0)
+		showcase_car.position = Vector3(0.85, 0.0, 0.0)
+		var sh := showcase_car.find_child("Sombra", true, false) as Node3D
+		if sh: sh.visible = false
 		add_child(showcase_car)
+
+	var rp := ReflectionProbe.new()
+	rp.position = Vector3(0.85, 1.2, 0.0)
+	rp.size = Vector3(18, 8, 18)
+	rp.update_mode = ReflectionProbe.UPDATE_ONCE
+	add_child(rp)
 
 	var cam := Camera3D.new()
 	cam.position = Vector3(-3.6, 1.55, 5.2)
