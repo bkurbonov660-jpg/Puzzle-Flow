@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Sello">
+  <g fill="currentColor">
+    <path d="M164 168c0-28.7 23.3-52 52-52h112c22.1 0 40 17.9 40 40s-17.9 40-40 40H216c-28.7 0-52-23.3-52-52z"/>
+    <rect x="164" y="216" width="184" height="80" rx="40" transform="rotate(14 256 256)" opacity="0.82"/>
+    <path d="M144 356c0-22.1 17.9-40 40-40h112c28.7 0 52 23.3 52 52s-23.3 52-52 52H184c-22.1 0-40-17.9-40-40z"/>
+  </g>
+</svg>

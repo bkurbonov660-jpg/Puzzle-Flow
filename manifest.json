@@ -1,0 +1,20 @@
+{
+  "name": "Sello",
+  "short_name": "Sello",
+  "description": "Лёгкая автономная кассовая система для магазинов (RU/TG, RUB/TJS). Работает без интернета на любом ПК.",
+  "lang": "ru",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#f4f6f8",
+  "theme_color": "#0D9488",
+  "icons": [
+    {
+      "src": "assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

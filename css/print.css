@@ -1,0 +1,142 @@
+/* ==========================================================================
+   Sello — Thermal Receipt Print Stylesheet
+   Supports 58mm and 80mm thermal printers via .receipt-print-area
+   ========================================================================== */
+
+/* Hide print-only staging container on screen */
+.receipt-print-area {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 0;
+    size: auto;
+  }
+
+  html,
+  body {
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Hide all application chrome and interactive UI */
+  .app-shell,
+  .sidebar,
+  .topbar,
+  .workspace,
+  .modal-backdrop,
+  .drawer-backdrop,
+  .toast-container,
+  #toast-container,
+  .no-print {
+    display: none !important;
+  }
+
+  /* Show ONLY the receipt print area */
+  .receipt-print-area {
+    display: block !important;
+    position: static !important;
+    width: 80mm;
+    max-width: 100%;
+    margin: 0 auto !important;
+    padding: 3mm 2.5mm !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace !important;
+    font-size: 11pt !important;
+    line-height: 1.35 !important;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 58mm thermal paper width modifier */
+  .receipt-print-area.width-58,
+  body.print-58mm .receipt-print-area {
+    width: 58mm !important;
+    padding: 2mm 1.5mm !important;
+    font-size: 9pt !important;
+    line-height: 1.3 !important;
+  }
+
+  /* 80mm thermal paper width modifier */
+  .receipt-print-area.width-80,
+  body.print-80mm .receipt-print-area {
+    width: 80mm !important;
+    padding: 3mm 2.5mm !important;
+    font-size: 10.5pt !important;
+  }
+
+  /* Flatten receipt paper card styling for crisp thermal output */
+  .receipt-print-area .receipt-paper {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-size: inherit !important;
+  }
+
+  .receipt-print-area .receipt-divider {
+    border: 0 !important;
+    border-top: 1px dashed #000000 !important;
+    margin: 6pt 0 !important;
+  }
+
+  .receipt-print-area .receipt-header {
+    text-align: center !important;
+    margin-bottom: 6pt !important;
+  }
+
+  .receipt-print-area .receipt-shop-name {
+    font-size: 1.2em !important;
+    font-weight: 700 !important;
+  }
+
+  .receipt-print-area .receipt-meta,
+  .receipt-print-area .receipt-item-calc,
+  .receipt-print-area .receipt-footer {
+    color: #000000 !important;
+  }
+
+  .receipt-print-area .receipt-row,
+  .receipt-print-area .receipt-item-calc,
+  .receipt-print-area .receipt-total-row {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: baseline !important;
+    gap: 6pt !important;
+  }
+
+  .receipt-print-area .receipt-item {
+    page-break-inside: avoid;
+    break-inside: avoid;
+    margin: 4pt 0 !important;
+  }
+
+  .receipt-print-area .receipt-total-row {
+    font-size: 1.2em !important;
+    font-weight: 700 !important;
+    margin: 4pt 0 !important;
+  }
+
+  .receipt-print-area .receipt-footer {
+    text-align: center !important;
+    margin-top: 8pt !important;
+    font-size: 0.9em !important;
+  }
+
+  .receipt-print-area a {
+    color: #000000 !important;
+    text-decoration: none !important;
+  }
+}
