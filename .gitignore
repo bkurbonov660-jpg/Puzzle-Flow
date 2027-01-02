@@ -1,0 +1,8 @@
+*.jks
+*.keystore
+*.idsig
+desktop/app.html
+desktop/*.syso
+android/build/
+android/assets/
+dist/

@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Solin — Умная касса</title>
+  <link rel="icon" type="image/svg+xml" href="assets/solin-logo.svg" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand-box">
+        <img class="brand-logo" src="assets/solin-logo.svg" alt="Solin" />
+        <div>
+          <div class="brand-title">Solin</div>
+          <div class="brand-sub" id="ui-app-subtitle">Умная касса</div>
+        </div>
+      </div>
+
+      <nav class="nav-list" id="nav-list">
+        <button class="nav-btn active" data-view="pos">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 18v2M17 18v2M3 10h18"/></svg>
+          <span data-i18n="nav.pos">Касса</span>
+        </button>
+        <button class="nav-btn" data-view="products">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>
+          <span data-i18n="nav.products">Товары</span>
+        </button>
+        <button class="nav-btn" data-view="shift">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-4 4 3 5-6"/></svg>
+          <span data-i18n="nav.shift">Смена и прибыль</span>
+        </button>
+        <button class="nav-btn" data-view="history">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16l4-2 4 2 4-2 4 2V8l-6-6z"/><path d="M8 9h8M8 13h5"/></svg>
+          <span data-i18n="nav.history">История</span>
+        </button>
+        <button class="nav-btn" data-view="backup">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+          <span data-i18n="nav.backup">Бэкап</span>
+        </button>
+        <button class="nav-btn" data-view="settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span data-i18n="nav.settings">Настройки</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="switch-row" aria-label="Language">
+          <button class="switch-pill active" data-lang="ru">RU</button>
+          <button class="switch-pill" data-lang="tg">TJ</button>
+        </div>
+        <div class="switch-row" aria-label="Currency">
+          <button class="switch-pill active" data-currency="TJS">TJS</button>
+          <button class="switch-pill" data-currency="RUB">RUB ₽</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <img class="mobile-brand-logo" src="assets/solin-logo.svg" alt="Solin" />
+          <div>
+            <h1 class="page-title" id="page-title">Касса</h1>
+            <div class="page-sub" id="page-sub">Solin Market</div>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button class="help-icon-btn tip-btn" id="btn-toggle-tip" title="!" aria-label="Tip">!</button>
+          <button class="help-icon-btn" id="btn-open-help" title="?" aria-label="Help">?</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- Contextual Tip Banner (!) -->
+        <div class="tip-banner" id="tip-banner">
+          <div class="tip-banner-left">
+            <span class="tip-badge">!</span>
+            <span id="tip-banner-text"></span>
+          </div>
+          <button class="btn btn-sm" id="btn-hide-tip" data-i18n="common.gotIt">Понятно</button>
+        </div>
+
+        <!-- VIEW: POS -->
+        <section class="view active" id="view-pos">
+          <div class="pos-layout">
+            <div class="pos-left">
+              <div class="scan-bar">
+                <div class="scan-input-wrap">
+                  <svg class="scan-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5v14M7 5v14M10 5v14M14 5v14M17 5v14M21 5v14"/></svg>
+                  <input type="text" class="input" id="pos-scan-input" autocomplete="off" />
+                </div>
+                <button class="btn btn-primary" id="pos-scan-btn"></button>
+              </div>
+              <div class="cat-chips" id="pos-cats"></div>
+              <div class="product-grid" id="pos-grid"></div>
+            </div>
+
+            <div class="cart-panel">
+              <div class="cart-header">
+                <h3 id="cart-title">Чек</h3>
+                <button class="btn btn-sm" id="btn-clear-cart"></button>
+              </div>
+              <div class="cart-items" id="cart-items"></div>
+              <div class="cart-footer">
+                <div class="cart-total-row">
+                  <span class="cart-total-label" id="lbl-subtotal">К оплате</span>
+                  <span class="cart-total-value tabular" id="cart-total">0 сомони</span>
+                </div>
+                <div class="cart-profit-row">
+                  <span id="lbl-cart-profit">Прибыль с чека</span>
+                  <span class="tabular" id="cart-profit">+0 сомони</span>
+                </div>
+                <div class="pay-methods">
+                  <button class="pay-opt active" data-method="cash" id="pay-cash-btn">Наличные</button>
+                  <button class="pay-opt" data-method="card" id="pay-card-btn">Карта</button>
+                </div>
+                <div id="cash-area">
+                  <div class="cash-box">
+                    <input type="number" class="input tabular" id="cash-received" min="0" step="0.5" placeholder="0" />
+                    <button class="btn btn-sm" id="btn-exact-cash"></button>
+                  </div>
+                  <div class="change-line">
+                    <span id="lbl-change">Сдача</span>
+                    <span class="tabular" id="cash-change">0 сомони</span>
+                  </div>
+                </div>
+                <button class="btn btn-success btn-lg" style="width:100%;" id="btn-complete-sale"></button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: PRODUCTS -->
+        <section class="view" id="view-products">
+          <div class="kpi-grid cols-3" id="prod-kpis"></div>
+          <div class="toolbar">
+            <input type="text" class="input" style="max-width:360px;" id="prod-search" />
+            <button class="btn btn-primary" id="btn-add-product"></button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th id="th-p-name">Товар</th>
+                  <th id="th-p-barcode">Штрих-код</th>
+                  <th id="th-p-cat">Категория</th>
+                  <th id="th-p-cost">Приход</th>
+                  <th id="th-p-price">Продажа</th>
+                  <th id="th-p-profit">Прибыль</th>
+                  <th id="th-p-stock">Остаток</th>
+                  <th id="th-p-actions">Действия</th>
+                </tr>
+              </thead>
+              <tbody id="prod-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- VIEW: SHIFT & PROFIT -->
+        <section class="view" id="view-shift">
+          <div id="shift-hero-wrap"></div>
+          <div class="kpi-grid" id="shift-kpis"></div>
+          <div class="two-col">
+            <div class="card">
+              <div class="toolbar" style="margin-bottom:8px;">
+                <h3 style="margin:0;font-size:15px;" id="shift-top-title">Топ товаров по прибыли</h3>
+              </div>
+              <div id="shift-top-list"></div>
+            </div>
+            <div class="card">
+              <div class="toolbar" style="margin-bottom:8px;">
+                <h3 style="margin:0;font-size:15px;" id="shift-archive-title">Прошлые смены (архив)</h3>
+              </div>
+              <div id="shift-archive-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: HISTORY -->
+        <section class="view" id="view-history">
+          <div class="toolbar">
+            <input type="text" class="input" style="max-width:340px;" id="hist-search" />
+            <div id="hist-summary" style="font-size:13px;font-weight:600;color:var(--ink-muted);" class="tabular"></div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th id="th-h-no">№ Чека</th>
+                  <th id="th-h-date">Дата и время</th>
+                  <th id="th-h-items">Товары</th>
+                  <th id="th-h-pay">Оплата</th>
+                  <th id="th-h-total">Сумма</th>
+                  <th id="th-h-profit">Прибыль</th>
+                  <th id="th-h-actions">Действия</th>
+                </tr>
+              </thead>
+              <tbody id="hist-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- VIEW: BACKUP -->
+        <section class="view" id="view-backup">
+          <div class="two-col">
+            <div class="card">
+              <h3 style="margin:0 0 6px;font-size:16px;" id="bk-export-title"></h3>
+              <p style="margin:0 0 14px;color:var(--ink-muted);font-size:13px;" id="bk-export-desc"></p>
+              <button class="btn btn-primary btn-lg" style="width:100%;" id="btn-export-backup"></button>
+              <div style="margin-top:12px;font-size:12px;color:var(--ink-muted);" id="bk-last-info"></div>
+            </div>
+            <div class="card">
+              <h3 style="margin:0 0 6px;font-size:16px;" id="bk-import-title"></h3>
+              <p style="margin:0 0 14px;color:var(--ink-muted);font-size:13px;" id="bk-import-desc"></p>
+              <input type="file" id="backup-file-input" accept=".json,application/json" style="display:none;" />
+              <button class="btn btn-lg" style="width:100%;" id="btn-import-backup"></button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="toolbar">
+              <div>
+                <h3 style="margin:0;font-size:15px;" id="bk-snaps-title"></h3>
+                <div style="font-size:12px;color:var(--ink-muted);" id="bk-snaps-desc"></div>
+              </div>
+              <button class="btn btn-primary btn-sm" id="btn-save-snapshot"></button>
+            </div>
+            <div id="bk-snaps-list"></div>
+          </div>
+        </section>
+
+        <!-- VIEW: SETTINGS -->
+        <section class="view" id="view-settings">
+          <div class="two-col">
+            <div class="card">
+              <h3 style="margin:0 0 12px;font-size:15px;" id="set-lang-title"></h3>
+              <div class="pay-methods">
+                <button class="pay-opt" id="set-lang-ru" data-lang="ru">Русский</button>
+                <button class="pay-opt" id="set-lang-tg" data-lang="tg">Тоҷикӣ</button>
+              </div>
+
+              <h3 style="margin:18px 0 8px;font-size:15px;" id="set-curr-title"></h3>
+              <div class="pay-methods">
+                <button class="pay-opt" id="set-curr-TJS" data-currency="TJS">TJS (сомони)</button>
+                <button class="pay-opt" id="set-curr-RUB" data-currency="RUB">RUB (₽)</button>
+              </div>
+              <div style="font-size:12px;color:var(--ink-muted);margin-top:4px;" id="set-curr-hint"></div>
+
+              <h3 style="margin:18px 0 8px;font-size:15px;" id="set-shop-title"></h3>
+              <div class="form-grid">
+                <div class="form-group full">
+                  <label class="form-label" id="lbl-shop-name"></label>
+                  <input class="input" id="set-shop-name" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" id="lbl-shop-addr"></label>
+                  <input class="input" id="set-shop-addr" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" id="lbl-shop-phone"></label>
+                  <input class="input" id="set-shop-phone" />
+                </div>
+              </div>
+              <button class="btn btn-primary" style="margin-top:12px;" id="btn-save-shop"></button>
+            </div>
+
+            <div class="card">
+              <h3 style="margin:0 0 6px;font-size:15px;" id="set-scan-title"></h3>
+              <p style="margin:0 0 12px;color:var(--ink-muted);font-size:13px;" id="set-scan-desc"></p>
+              <label style="display:flex;align-items:center;gap:8px;margin-bottom:12px;cursor:pointer;font-weight:600;font-size:13px;">
+                <input type="checkbox" id="set-scan-sound" />
+                <span id="lbl-scan-sound"></span>
+              </label>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;">
+                <button class="btn btn-primary btn-sm" id="btn-test-scan"></button>
+                <button class="btn btn-sm" id="btn-mark-connected"></button>
+                <button class="btn btn-danger btn-sm" id="btn-mark-disconnected"></button>
+              </div>
+
+              <h3 style="margin:0 0 8px;font-size:15px;" id="set-keys-title"></h3>
+              <div style="font-size:13px;color:var(--ink-muted);display:flex;flex-direction:column;gap:6px;margin-bottom:18px;">
+                <div><kbd>F2</kbd> — Поиск / штрих-код</div>
+                <div><kbd>F9</kbd> — Оплатить чек</div>
+                <div><kbd>Esc</kbd> — Закрыть окно</div>
+              </div>
+
+              <div style="border-top:1px solid var(--border);padding-top:14px;">
+                <h3 style="margin:0 0 4px;font-size:14px;" id="set-reset-title"></h3>
+                <p style="margin:0 0 10px;font-size:12px;color:var(--ink-muted);" id="set-reset-desc"></p>
+                <button class="btn btn-danger btn-sm" id="btn-reset-demo"></button>
+              </div>
+
+              <div style="border-top:1px solid var(--border);padding-top:14px;margin-top:14px;display:flex;align-items:center;gap:12px;">
+                <img src="assets/solin-logo.svg" alt="Solin" style="width:42px;height:42px;border-radius:10px;" />
+                <div>
+                  <div style="font-weight:700;font-size:14px;" id="set-about-title"></div>
+                  <div style="font-size:12px;color:var(--ink-muted);" id="set-about-desc"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Bottom Status Bar with Green/Red Scanner Icon -->
+      <footer class="statusbar">
+        <div class="status-group">
+          <button class="status-pill err" id="status-scanner-pill" title="Click to test scanner">
+            <span class="status-dot"></span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 5v14M7 5v14M10 5v14M14 5v14M17 5v14M21 5v14"/></svg>
+            <span id="status-scanner-text">Сканер не подключен</span>
+          </button>
+          <span class="status-pill ok" id="status-shift-pill">
+            <span class="status-dot"></span>
+            <span id="status-shift-text">Смена открыта</span>
+          </span>
+        </div>
+        <div class="status-group">
+          <span id="status-saved" style="color:var(--ink-muted);">● Сохранено</span>
+          <button class="help-icon-btn tip-btn" style="width:26px;height:26px;font-size:13px;" id="footer-tip-btn">!</button>
+          <button class="help-icon-btn" style="width:26px;height:26px;font-size:13px;" id="footer-help-btn">?</button>
+        </div>
+      </footer>
+
+      <!-- Native Mobile Bottom Tab Bar (Android Phone) -->
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Mobile Navigation">
+        <button class="mob-tab active" data-view="pos">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 18v2M17 18v2M3 10h18"/></svg>
+          <span data-i18n="navShort.pos">Касса</span>
+        </button>
+        <button class="mob-tab" data-view="products">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>
+          <span data-i18n="navShort.products">Товары</span>
+        </button>
+        <button class="mob-tab" data-view="shift">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-4 4 3 5-6"/></svg>
+          <span data-i18n="navShort.shift">Смена</span>
+        </button>
+        <button class="mob-tab" data-view="history">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16l4-2 4 2 4-2 4 2V8l-6-6z"/><path d="M8 9h8M8 13h5"/></svg>
+          <span data-i18n="navShort.history">История</span>
+        </button>
+        <button class="mob-tab" data-view="backup">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+          <span data-i18n="navShort.backup">Бэкап</span>
+        </button>
+        <button class="mob-tab" data-view="settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span data-i18n="navShort.settings">Ещё</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- Generic Modal -->
+  <div class="modal-backdrop" id="modal-backdrop">
+    <div class="modal" id="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-title">Title</h3>
+        <button class="btn btn-sm" id="modal-close-x">✕</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+      <div class="modal-footer" id="modal-footer"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <script src="i18n.js"></script>
+  <script src="db.js"></script>
+  <script src="scanner.js"></script>
+  <script src="backup.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

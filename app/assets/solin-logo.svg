@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Solin">
+  <defs>
+    <linearGradient id="solinBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#065F46"/>
+      <stop offset="55%" stop-color="#0D7268"/>
+      <stop offset="100%" stop-color="#0F766E"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#solinBg)"/>
+  <!-- Flowing geometric ribbon S matching the Solin brand mark -->
+  <path d="M84 36 H55 C40 36 32 45 32 56 C32 67 40 74 55 74 H66" fill="none" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round"/>
+  <path d="M40 92 H69 C84 92 92 83 92 72 C92 61 84 54 69 54 H58" fill="none" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round"/>
+  <!-- Mint scan pulse dot -->
+  <circle cx="91" cy="91" r="7.5" fill="#34D399"/>
+</svg>
